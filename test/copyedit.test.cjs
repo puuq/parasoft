@@ -39,7 +39,7 @@ test('uses the original when a rewrite alters a protected detail', async () => {
 
 test('reports changes in scope, timing, and roles by paragraph', async () => {
   const source = 'Residents usually registered for the service.\n\nThe superintendent reviewed the requests.';
-  const draft = await run(source, async text => text.replace('usually', 'always').replace('superintendent', 'secretary'),
+  const draft = await run(source, async text => text.replace('Residents usually', 'Most residents').replace('superintendent', 'secretary'),
     async original => original.startsWith('Residents') ? 'scope' : 'roles');
   assert.deepEqual(draft.notes, [
     { paragraph: 1, detail: 'Check who or what the statement applies to.' },
@@ -48,6 +48,19 @@ test('reports changes in scope, timing, and roles by paragraph', async () => {
   const timing = await run('The team filed the report during the meeting.',
     async text => text.replace('during', 'after'), async () => 'timing');
   assert.match(timing.notes[0].detail, /timing/);
+});
+
+test('rejects stronger certainty or added chronology while keeping valid edits', async () => {
+  const source = 'The change could help the team.\n\nThe team used the prototype.';
+  const output = await run(source, async text => text.replace('could help', 'helps').replace('used', 'finally used'));
+  assert.equal(output.text, source);
+  assert.equal(output.notes.length, 2);
+  const restated = await run(source, async text => text.replace('could help the team', 'might improve how the team works'));
+  assert.match(restated.text, /might improve/);
+  assert.deepEqual(restated.notes, []);
+  const emphasis = await run('They were not very happy about the change.', async () => 'They were unhappy about the change.');
+  assert.equal(emphasis.text, 'They were not very happy about the change.');
+  assert.equal(emphasis.notes.length, 1);
 });
 
 test('keeps explicit causes, timing, and broad scope in place', async () => {

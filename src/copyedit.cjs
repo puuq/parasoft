@@ -1,6 +1,7 @@
 const { splitText } = require('./rewrite.cjs');
 const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 const CONSEQUENTIAL = /\b(?:because|due to|as a result|everyone|everybody|no one|nobody|before|afterwards|earlier)\b/i;
+const MEANING_CUES = /\b(?:not very|not necessarily|can(?:not|['’]t)?|could(?:n['’]t)?|may|might|always|never|sometimes|finally|eventually|initially|already)\b/g;
 const SPELLINGS = [
   ['analyse', 'analyze'], ['learnt', 'learned'], ['practise', 'practice'],
   ['organisation', 'organization'], ['behaviour', 'behavior'],
@@ -54,6 +55,15 @@ function literalSpans(text) {
 function numbers(text) {
   return (text.match(/[−+-]?\d+(?:,\d{3})*(?:\.\d+)?%?/g) || [])
     .map(number => number.replaceAll(',', '').replace('−', '-')).sort();
+}
+
+function meaningCues(text) {
+  const normalized = text.toLowerCase().replaceAll('’', "'").replace(/n't (?=(?:very|necessarily)\b)/g, ' not ');
+  return (normalized.match(MEANING_CUES) || []).map(cue => {
+    if (cue === 'could' || cue === 'may' || cue === 'might') return 'possibly';
+    if (cue === 'cannot' || cue === "can't") return 'cannot';
+    return cue;
+  }).sort().join('|');
 }
 
 function namedTerms(text) {
@@ -113,6 +123,7 @@ function protectsContent(original, edited, names) {
   if (!edited || /[\r\n]/.test(edited) || /^\s*(?:#|\*\*|>)/.test(edited)) return false;
   if (JSON.stringify(numbers(original)) !== JSON.stringify(numbers(edited))) return false;
   if (JSON.stringify(literalSpans(original)) !== JSON.stringify(literalSpans(edited))) return false;
+  if (meaningCues(original) !== meaningCues(edited)) return false;
   return names.every(name => containsTerm(edited, name));
 }
 
@@ -139,6 +150,7 @@ async function copyedit(source, engine, signal, progress) {
     paragraph += 1;
     progress({ stage: 'rewrite', current: paragraph, total });
     let edited = '';
+    const warnings = new Set();
     let rejected = false;
     const paragraphNames = namedTerms(part.text);
     for (const group of sentenceGroups(part.text)) {
@@ -153,7 +165,12 @@ async function copyedit(source, engine, signal, progress) {
         const suggestion = await engine.rewrite(chunk.text, names, signal);
         const candidate = preserveSpelling(chunk.text, suggestion);
         const accepted = protectsContent(chunk.text, candidate, names);
-        if (!accepted) rejected = true;
+        if (!accepted) {
+          rejected = true;
+        } else if (candidate !== chunk.text.replace(/\s+/g, ' ')) {
+          const warning = REVIEW_LABELS[await engine.review(chunk.text, candidate, signal)];
+          if (warning) warnings.add(warning);
+        }
         edited += (accepted ? candidate : chunk.text) + chunk.gap.replace(/\s+/g, ' ');
       }
       edited += trailing;
@@ -162,13 +179,8 @@ async function copyedit(source, engine, signal, progress) {
       edited = part.text;
       rejected = true;
     }
-    let warning = rejected ? 'Original wording kept where a rewrite changed a name, citation, quote, number, or paragraph boundary.' : '';
-    if (edited !== part.text) {
-      const finding = await engine.review(part.text.slice(0, 2400), edited.slice(0, 2400), signal);
-      const review = REVIEW_LABELS[finding];
-      if (review) warning = warning ? `${warning} ${review}` : review;
-    }
-    if (warning) notes.push({ paragraph, detail: warning });
+    if (rejected) warnings.add('Original wording kept where a protected detail, qualifier, or paragraph boundary changed.');
+    if (warnings.size) notes.push({ paragraph, detail: [...warnings].join(' ') });
     output += edited;
     progress({ stage: 'preview', text: output });
   }
