@@ -6,13 +6,15 @@ ParaSoft is a free Windows desktop editor that rewrites drafts with a model runn
 
 1. Open [GitHub Releases](https://github.com/puuq/parasoft/releases) and download `ParaSoft-Setup-*-x64.exe`.
 2. Install ParaSoft on a Windows 10 or 11 x64 PC.
-3. Open a PDF, DOCX, or TXT file, or paste text into **Original**. Click **Rewrite** to use the default **Improve flow** style. It can reorganize sentences and paragraphs within a section. You can also choose **Natural**, **Formal**, or **Plain language**.
+3. Open a PDF, DOCX, or TXT file, or paste text into **Original**, then click **Rewrite**. ParaSoft edits sentences in context and keeps recognized headings and paragraphs in order.
 4. Confirm the one-time 1.12 GB model download. Keep roughly 2 GB of free disk space for the installation and model.
-5. Review or edit the result. Choose **DOCX**, **PDF**, or **TXT**, then click **Export**.
+5. Review or edit the result. If a **Review paragraphs** link appears, check the flagged paragraphs against the original. Choose **DOCX**, **PDF**, or **TXT**, then click **Export**.
 
 The model runs on the CPU. Longer drafts take longer and are processed in sections. No subscription, account, or API key is required. The app contacts Hugging Face to download the model weights. Your drafts are processed locally and can be rewritten and exported offline after setup. The app does not save a draft history.
 
 PDF import extracts selectable text. Image-only or scanned PDFs require OCR before import. ParaSoft uses the text of the source document and creates a fresh export. Original page layout, tables, images, and Word styles do not carry over. Check names, citations, numbers, and technical terms in the rewrite before using it.
+
+ParaSoft keeps sentences with recognized citations or quotes intact and checks other edits for changes to detected names and numbers. If a check fails, it keeps the original wording for that passage. The local model also flags possible changes in meaning for review. Its review can miss changes, so check important passages yourself.
 
 The installer is unsigned. Windows may show a SmartScreen prompt on first install.
 

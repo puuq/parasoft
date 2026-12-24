@@ -1,12 +1,13 @@
 {
   "name": "parasoft",
   "productName": "ParaSoft",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A private, local document rewriting workspace for Windows.",
   "license": "MIT",
   "author": "ParaSoft contributors",
   "main": "src/main.cjs",
   "scripts": {
+    "test": "node --test",
     "start": "electron .",
     "runtime": "pwsh -NoProfile -File scripts/prepare-runtime.ps1",
     "dist": "npm run runtime && electron-builder --win nsis --x64 --publish never"

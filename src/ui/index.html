@@ -42,16 +42,6 @@
           <svg><use href="#file"></use></svg>
           <span id="source-name">Untitled draft</span>
         </div>
-        <label class="style-label" for="rewrite-style">Style</label>
-        <div class="select-wrap">
-          <select id="rewrite-style">
-            <option value="flow">Improve flow</option>
-            <option value="natural">Natural</option>
-            <option value="formal">Formal</option>
-            <option value="plain">Plain language</option>
-          </select>
-          <svg><use href="#chevron"></use></svg>
-        </div>
       </div>
 
       <div class="editors">
@@ -83,6 +73,7 @@
           </div>
           <footer class="editor-foot">
             <span id="result-count">0 words</span>
+            <button id="result-review" class="text-button review" type="button" hidden></button>
             <span id="result-status"></span>
           </footer>
         </section>
@@ -126,6 +117,16 @@
       <div class="dialog-actions">
         <button class="button" value="cancel" autofocus>Cancel</button>
         <button class="button primary" value="download"><svg><use href="#download"></use></svg> Download and rewrite</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="review-dialog" aria-labelledby="review-heading">
+    <form method="dialog">
+      <h2 id="review-heading">Rewrite checks</h2>
+      <p>Compare these paragraphs with the original.</p>
+      <ul id="review-notes"></ul>
+      <div class="dialog-actions">
+        <button class="button" value="close" autofocus>Close</button>
       </div>
     </form>
   </dialog>

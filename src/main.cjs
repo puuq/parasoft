@@ -3,7 +3,8 @@ const { mkdtemp, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { basename, join } = require('node:path');
 const { FORMATS, importDocument, validateText, createDocx, printHtml } = require('./documents.cjs');
-const { MODEL, STYLES, LocalEngine, modelReady, downloadModel, splitText } = require('./rewrite.cjs');
+const { MODEL, LocalEngine, modelReady, downloadModel } = require('./rewrite.cjs');
+const { copyedit } = require('./copyedit.cjs');
 
 let window;
 let engine;
@@ -124,9 +125,8 @@ if (!app.requestSingleInstanceLock()) {
       active?.abort();
       engine.stop();
     });
-    protectedHandler('rewrite:start', async (text, style, allowDownload) => {
+    protectedHandler('rewrite:start', async (text, allowDownload) => {
       validateText(text);
-      if (!Object.hasOwn(STYLES, style)) throw new Error('Choose a rewrite style.');
       if (active) throw new Error('A rewrite is already running.');
       active = new AbortController();
       const { signal } = active;
@@ -141,16 +141,7 @@ if (!app.requestSingleInstanceLock()) {
         }
         notify('rewrite:progress', { stage: 'load' });
         await engine.start(signal);
-        const sections = splitText(text, style === 'flow' ? 2400 : undefined);
-        const output = [];
-        for (const [index, section] of sections.entries()) {
-          signal.throwIfAborted();
-          notify('rewrite:progress', { stage: 'rewrite', current: index + 1, total: sections.length });
-          const result = await engine.rewrite(section.text, style, signal);
-          output.push(result, section.gap);
-          notify('rewrite:progress', { stage: 'preview', text: output.join('') });
-        }
-        return { text: output.join('') };
+        return await copyedit(text, engine, signal, detail => notify('rewrite:progress', detail));
       } catch (error) {
         if (signal.aborted) return { canceled: true };
         throw error;

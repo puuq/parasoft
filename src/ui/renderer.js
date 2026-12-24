@@ -5,6 +5,7 @@ const notice = $('notice');
 const bridge = window.parasoft;
 const modelStatus = $('model-status');
 const downloadDialog = $('download-dialog');
+const reviewDialog = $('review-dialog');
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
 let ready = false;
 let operation = '';
@@ -12,6 +13,7 @@ let documentName = '';
 let resultOrigin = '';
 let resultEdited = false;
 let originalNumbers = '';
+let reviewNotes = [];
 
 function numberSignature(text) {
   const numbers = text.match(/[−+-]?\d+(?:,\d{3})*(?:\.\d+)?%?/g) || [];
@@ -38,7 +40,6 @@ function render() {
   $('copy-result').disabled = busy || !hasResult;
   $('export').disabled = busy || !hasResult;
   $('format').disabled = busy;
-  $('rewrite-style').disabled = busy;
   $('progress').hidden = !rewriting;
   $('cancel').hidden = !rewriting;
   source.readOnly = busy;
@@ -48,14 +49,18 @@ function render() {
   $('result-count').textContent = countWords(result.value);
   let state = '';
   let numbersChanged = false;
+  const showReview = hasResult && !rewriting && source.value === resultOrigin && reviewNotes.length > 0;
+  $('result-review').hidden = !showReview;
+  $('result-review').disabled = busy;
+  $('result-review').textContent = `Review ${reviewNotes.length} ${reviewNotes.length === 1 ? 'paragraph' : 'paragraphs'}`;
   if (hasResult && !rewriting) {
     if (source.value !== resultOrigin) state = 'Original changed';
     else if (numberSignature(result.value) !== originalNumbers) {
       state = 'Check changed numbers';
       numbersChanged = true;
-    } else if (resultEdited) state = 'Edited';
-    else state = 'Ready to export';
+    } else if (!showReview) state = resultEdited ? 'Edited' : 'Ready to export';
   }
+  $('result-status').hidden = !state;
   $('result-status').textContent = state;
   $('result-status').classList.toggle('review', numbersChanged);
 }
@@ -87,6 +92,7 @@ async function openDocument() {
       result.value = '';
       resultOrigin = '';
       resultEdited = false;
+      reviewNotes = [];
       showNotice(document.warning || `${document.format.toUpperCase()} imported`);
     }
   } catch (error) {
@@ -119,7 +125,7 @@ async function rewrite() {
       if (await selection !== 'download') return;
       allowDownload = true;
     }
-    const response = await bridge.rewrite(original, $('rewrite-style').value, allowDownload);
+    const response = await bridge.rewrite(original, allowDownload);
     if (response.canceled) {
       result.value = previous;
       showNotice('Rewrite canceled.');
@@ -128,6 +134,7 @@ async function rewrite() {
       resultOrigin = original;
       originalNumbers = numberSignature(original);
       resultEdited = false;
+      reviewNotes = response.notes;
       showNotice('Rewrite complete.');
     }
   } catch (error) {
@@ -158,6 +165,15 @@ async function exportResult() {
 $('open-file').addEventListener('click', openDocument);
 $('rewrite').addEventListener('click', rewrite);
 $('export').addEventListener('click', exportResult);
+$('result-review').addEventListener('click', () => {
+  const items = reviewNotes.map(({ paragraph, detail }) => {
+    const item = document.createElement('li');
+    item.textContent = `Paragraph ${paragraph}. ${detail}`;
+    return item;
+  });
+  $('review-notes').replaceChildren(...items);
+  reviewDialog.showModal();
+});
 $('cancel').addEventListener('click', async () => {
   $('cancel').disabled = true;
   $('progress-text').textContent = 'Canceling…';
@@ -189,7 +205,7 @@ result.addEventListener('input', () => {
   render();
 });
 document.addEventListener('keydown', event => {
-  if (!event.ctrlKey || event.altKey || event.repeat || downloadDialog.open) return;
+  if (!event.ctrlKey || event.altKey || event.repeat || downloadDialog.open || reviewDialog.open) return;
   const commands = { o: openDocument, Enter: rewrite, s: exportResult };
   if (!Object.hasOwn(commands, event.key)) return;
   event.preventDefault();
@@ -212,7 +228,7 @@ bridge.onProgress(update => {
   } else {
     bar.value = (update.current - 1) / update.total;
     if (update.total === 1) bar.removeAttribute('value');
-    detail.textContent = update.total > 1 ? `Section ${update.current} of ${update.total}` : 'Rewriting locally…';
+    detail.textContent = update.total > 1 ? `Paragraph ${update.current} of ${update.total}` : 'Rewriting locally…';
   }
 });
 bridge.onModelReady(() => setModelStatus(true));

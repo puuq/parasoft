@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('parasoft', {
   copy: text => call('document:copy', text),
   openDocument: () => call('document:open'),
   saveDocument: (text, format, name) => call('document:save', text, format, name),
-  rewrite: (text, style, download) => call('rewrite:start', text, style, download),
+  rewrite: (text, download) => call('rewrite:start', text, download),
   cancel: () => call('operation:cancel'),
   onProgress: callback => ipcRenderer.on('rewrite:progress', (_event, update) => callback(update)),
   onModelReady: callback => ipcRenderer.on('model:ready', () => callback())

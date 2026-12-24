@@ -91,7 +91,6 @@ h1 { margin: 0; font-size: 32px; font-weight: 640; letter-spacing: -.035em; line
 .source-label { min-width: 0; display: flex; align-items: center; gap: 9px; color: #d3e0ee; font-size: 13px; }
 .source-label svg { color: #81bfe9; }
 .source-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.style-label { margin-left: auto; color: var(--muted); font-size: 13px; }
 .select-wrap { position: relative; }
 .select-wrap svg { position: absolute; top: 50%; right: 9px; transform: translateY(-50%); color: var(--muted); pointer-events: none; width: 14px; }
 select { appearance: none; background: #172436; border: 1px solid #35485e; border-radius: 7px; padding: 7px 29px 7px 11px; font-size: 13px; min-height: 34px; }
@@ -142,6 +141,8 @@ dialog { width: min(440px, 88vw); border: 1px solid #4c7297; border-radius: 13px
 dialog::backdrop { background: #060c16ba; }
 dialog h2 { margin: 0 0 9px; font-size: 21px; font-weight: 650; }
 dialog p { color: #bbccdf; margin: 0; line-height: 1.55; font-size: 14px; }
+#review-notes { max-height: 45vh; overflow: auto; padding-left: 20px; color: #dbe8f5; font-size: 14px; line-height: 1.55; }
+#review-notes li + li { margin-top: 8px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
 @media (max-height: 690px) {
   .workspace { padding-top: 14px; }
