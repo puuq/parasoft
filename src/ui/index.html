@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+  <title>ParaSoft</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="renderer.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Z"/><path d="M13 3v7h7M8 14h8M8 17h6"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v1M3 19a1 1 0 0 0 1 1h14a2 2 0 0 0 2-1.5l2-6A1 1 0 0 0 21 11H7a2 2 0 0 0-2 1.5Z"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m14 5 5 5M5 15 16 4a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L9 19l-5 1Z"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  </svg>
+
+  <header class="titlebar">
+    <span class="app-mark" aria-hidden="true"></span>
+    <span>ParaSoft</span>
+  </header>
+
+  <main class="workspace">
+    <section class="workbench" aria-label="Document rewriting workspace">
+      <header class="masthead">
+        <div>
+          <h1>Document rewrite</h1>
+          <p>Revise a draft and compare it with the original.</p>
+        </div>
+        <button id="open-file" class="button open" type="button" title="Open document (Ctrl+O)">
+          <svg><use href="#folder"></use></svg> Open document
+        </button>
+      </header>
+
+      <div class="controls">
+        <div class="source-label" title="Current source">
+          <svg><use href="#file"></use></svg>
+          <span id="source-name">Untitled draft</span>
+        </div>
+        <label class="style-label" for="rewrite-style">Style</label>
+        <div class="select-wrap">
+          <select id="rewrite-style">
+            <option value="natural">Natural</option>
+            <option value="formal">Formal</option>
+            <option value="plain">Plain language</option>
+          </select>
+          <svg><use href="#chevron"></use></svg>
+        </div>
+      </div>
+
+      <div class="editors">
+        <section class="editor original">
+          <header class="editor-head">
+            <label for="source">Original</label>
+            <span>PDF · DOCX · TXT</span>
+          </header>
+          <textarea id="source" maxlength="250000" spellcheck="false" placeholder="Paste your text here…"></textarea>
+          <footer class="editor-foot">
+            <span id="source-count">0 words</span>
+            <button id="clear" type="button" class="text-button" disabled>Clear</button>
+          </footer>
+        </section>
+
+        <section class="editor rewritten">
+          <header class="editor-head">
+            <label for="result">Rewrite</label>
+            <button id="copy-result" type="button" class="text-button" disabled>
+              <svg><use href="#copy"></use></svg> Copy
+            </button>
+          </header>
+          <div class="result-area">
+            <textarea id="result" maxlength="250000" spellcheck="false" aria-label="Rewrite"></textarea>
+            <div id="result-empty" class="empty" aria-hidden="true">
+              <span class="empty-icon"><svg><use href="#edit"></use></svg></span>
+              <span>Your rewrite will appear here.</span>
+            </div>
+          </div>
+          <footer class="editor-foot">
+            <span id="result-count">0 words</span>
+            <span id="result-status"></span>
+          </footer>
+        </section>
+      </div>
+
+      <footer class="actions">
+        <button id="rewrite" type="button" class="button primary" disabled title="Rewrite (Ctrl+Enter)">
+          <span id="rewrite-label">Rewrite</span><svg><use href="#arrow"></use></svg>
+        </button>
+        <button id="cancel" type="button" class="button" hidden>Cancel</button>
+        <div class="progress" id="progress" hidden>
+          <progress id="progress-bar" aria-label="Rewrite progress"></progress>
+          <span id="progress-text" aria-live="polite"></span>
+        </div>
+        <div class="export-controls">
+          <div class="select-wrap">
+            <select id="format" aria-label="Export format">
+              <option value="docx">DOCX</option>
+              <option value="pdf">PDF</option>
+              <option value="txt">TXT</option>
+            </select>
+            <svg><use href="#chevron"></use></svg>
+          </div>
+          <button id="export" type="button" class="button" disabled title="Export rewrite (Ctrl+S)">
+            <svg><use href="#download"></use></svg> Export
+          </button>
+        </div>
+      </footer>
+    </section>
+    <footer class="statusbar">
+      <span class="privacy"><svg><use href="#lock"></use></svg> Local processing</span>
+      <span id="notice" role="status"></span>
+      <span id="model-status" class="model-status">Checking model…</span>
+    </footer>
+  </main>
+
+  <dialog id="download-dialog" aria-labelledby="download-heading">
+    <form method="dialog">
+      <h2 id="download-heading">Set up the local model</h2>
+      <p>Download Qwen 2.5 (1.12 GB) once. After setup, you can rewrite and export offline.</p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" autofocus>Cancel</button>
+        <button class="button primary" value="download"><svg><use href="#download"></use></svg> Download and rewrite</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

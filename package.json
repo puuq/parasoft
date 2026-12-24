@@ -1,0 +1,55 @@
+{
+  "name": "parasoft",
+  "productName": "ParaSoft",
+  "version": "0.1.0",
+  "description": "A private, local document rewriting workspace for Windows.",
+  "license": "MIT",
+  "author": "ParaSoft contributors",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "runtime": "pwsh -NoProfile -File scripts/prepare-runtime.ps1",
+    "dist": "npm run runtime && electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.puuq.parasoft",
+    "artifactName": "ParaSoft-Setup-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/icon.png",
+      "package.json",
+      "LICENSE",
+      "THIRD-PARTY.md"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/llama",
+        "to": "llama"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
+    }
+  },
+  "dependencies": {
+    "docx": "9.20.0",
+    "mammoth": "1.13.1",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
