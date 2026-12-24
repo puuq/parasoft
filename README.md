@@ -6,7 +6,7 @@ ParaSoft is a free Windows desktop editor that rewrites drafts with a model runn
 
 1. Open [GitHub Releases](https://github.com/puuq/parasoft/releases) and download `ParaSoft-Setup-*-x64.exe`.
 2. Install ParaSoft on a Windows 10 or 11 x64 PC.
-3. Open a PDF, DOCX, or TXT file, or paste text into **Original**. Choose a style and click **Rewrite**.
+3. Open a PDF, DOCX, or TXT file, or paste text into **Original**. Click **Rewrite** to use the default **Improve flow** style. It can reorganize sentences and paragraphs within a section. You can also choose **Natural**, **Formal**, or **Plain language**.
 4. Confirm the one-time 1.12 GB model download. Keep roughly 2 GB of free disk space for the installation and model.
 5. Review or edit the result. Choose **DOCX**, **PDF**, or **TXT**, then click **Export**.
 
@@ -15,6 +15,8 @@ The model runs on the CPU. Longer drafts take longer and are processed in sectio
 PDF import extracts selectable text. Image-only or scanned PDFs require OCR before import. ParaSoft uses the text of the source document and creates a fresh export. Original page layout, tables, images, and Word styles do not carry over. Check names, citations, numbers, and technical terms in the rewrite before using it.
 
 The installer is unsigned. Windows may show a SmartScreen prompt on first install.
+
+To update ParaSoft, close it and run the new installer from GitHub Releases over your current installation. The app reuses the downloaded model when the version uses the same model.
 
 ## Keyboard shortcuts
 

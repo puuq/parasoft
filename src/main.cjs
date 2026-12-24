@@ -141,7 +141,7 @@ if (!app.requestSingleInstanceLock()) {
         }
         notify('rewrite:progress', { stage: 'load' });
         await engine.start(signal);
-        const sections = splitText(text);
+        const sections = splitText(text, style === 'flow' ? 2400 : undefined);
         const output = [];
         for (const [index, section] of sections.entries()) {
           signal.throwIfAborted();

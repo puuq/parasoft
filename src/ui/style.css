@@ -107,6 +107,7 @@ select { appearance: none; background: #172436; border: 1px solid #35485e; borde
 .editor-head > span, .editor-foot { color: var(--muted); font-size: 12px; }
 .editor-foot { min-height: 35px; border-top: 1px solid #223146; background: #111c2a; }
 .editor-foot > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-foot .review { color: #ffd391; }
 textarea { display: block; width: 100%; flex: 1; min-height: 0; resize: none; border: 0; outline: none; padding: 17px; color: #e1edfa; background: transparent; font-size: 15px; line-height: 1.65; scrollbar-color: #3b536c transparent; }
 textarea::placeholder { color: #a1b0c1; }
 .result-area { position: relative; flex: 1; min-height: 0; display: flex; }

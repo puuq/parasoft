@@ -11,6 +11,12 @@ let operation = '';
 let documentName = '';
 let resultOrigin = '';
 let resultEdited = false;
+let originalNumbers = '';
+
+function numberSignature(text) {
+  const numbers = text.match(/[−+-]?\d+(?:,\d{3})*(?:\.\d+)?%?/g) || [];
+  return [...new Set(numbers.map(number => number.replaceAll(',', '').replace('−', '-')))].sort().join('|');
+}
 
 function countWords(text) {
   let count = 0;
@@ -41,12 +47,17 @@ function render() {
   $('source-count').textContent = countWords(source.value);
   $('result-count').textContent = countWords(result.value);
   let state = '';
+  let numbersChanged = false;
   if (hasResult && !rewriting) {
     if (source.value !== resultOrigin) state = 'Original changed';
-    else if (resultEdited) state = 'Edited';
+    else if (numberSignature(result.value) !== originalNumbers) {
+      state = 'Check changed numbers';
+      numbersChanged = true;
+    } else if (resultEdited) state = 'Edited';
     else state = 'Ready to export';
   }
   $('result-status').textContent = state;
+  $('result-status').classList.toggle('review', numbersChanged);
 }
 
 function showNotice(message, error = false) {
@@ -115,6 +126,7 @@ async function rewrite() {
     } else {
       result.value = response.text;
       resultOrigin = original;
+      originalNumbers = numberSignature(original);
       resultEdited = false;
       showNotice('Rewrite complete.');
     }
