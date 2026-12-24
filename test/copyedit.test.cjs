@@ -38,14 +38,25 @@ test('uses the original when a rewrite alters a protected detail', async () => {
 });
 
 test('reports changes in scope, timing, and roles by paragraph', async () => {
-  const source = 'All residents had to register before the deadline.\n\nThe superintendent reviewed the requests.';
-  const draft = await run(source, async text => text.replace('All', 'Some').replace('superintendent', 'secretary'),
-    async original => original.startsWith('All') ? 'scope' : 'roles');
+  const source = 'Residents usually registered for the service.\n\nThe superintendent reviewed the requests.';
+  const draft = await run(source, async text => text.replace('usually', 'always').replace('superintendent', 'secretary'),
+    async original => original.startsWith('Residents') ? 'scope' : 'roles');
   assert.deepEqual(draft.notes, [
     { paragraph: 1, detail: 'Check who or what the statement applies to.' },
     { paragraph: 2, detail: 'Check who did or said what.' }
   ]);
-  const timing = await run('The team filed the report before the meeting.',
-    async text => text.replace('before', 'after'), async () => 'timing');
+  const timing = await run('The team filed the report during the meeting.',
+    async text => text.replace('during', 'after'), async () => 'timing');
   assert.match(timing.notes[0].detail, /timing/);
+});
+
+test('keeps explicit causes, timing, and broad scope in place', async () => {
+  const source = 'The team finished its task. It worked longer because a sensor failed. Before leaving, the team checked everyone’s results.';
+  const seen = [];
+  const output = await run(source, async text => {
+    seen.push(text);
+    return text.replace('finished its task', 'completed the work');
+  });
+  assert.deepEqual(seen, ['The team finished its task.']);
+  assert.equal(output.text, source.replace('finished its task', 'completed the work'));
 });

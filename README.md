@@ -14,7 +14,7 @@ The model runs on the CPU. Longer drafts take longer and are processed in sectio
 
 PDF import extracts selectable text. Image-only or scanned PDFs require OCR before import. ParaSoft uses the text of the source document and creates a fresh export. Original page layout, tables, images, and Word styles do not carry over. Check names, citations, numbers, and technical terms in the rewrite before using it.
 
-ParaSoft keeps sentences with recognized citations or quotes intact and checks other edits for changes to detected names and numbers. If a check fails, it keeps the original wording for that passage. The local model also flags possible changes in meaning for review. Its review can miss changes, so check important passages yourself.
+ParaSoft keeps sentences with recognized citations, quotes, and certain explicit signals of cause, timing, or scope intact. It checks other edits for changes to detected names and numbers and keeps the original wording if a check fails. The local model also flags possible changes in meaning for review. Its review can miss changes, so check important passages yourself.
 
 The installer is unsigned. Windows may show a SmartScreen prompt on first install.
 

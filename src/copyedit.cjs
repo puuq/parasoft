@@ -1,5 +1,6 @@
 const { splitText } = require('./rewrite.cjs');
 const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+const CONSEQUENTIAL = /\b(?:because|due to|as a result|everyone|everybody|no one|nobody|before|afterwards|earlier)\b/i;
 const SPELLINGS = [
   ['analyse', 'analyze'], ['learnt', 'learned'], ['practise', 'practice'],
   ['organisation', 'organization'], ['behaviour', 'behavior'],
@@ -16,7 +17,7 @@ function isStructuralLine(line, documentHasMultipleLines) {
 
 function documentParts(source) {
   const parts = [];
-  const hasMultipleLines = /\S[^\r\n]*(?:\r\n|\n|\r)[\s\S]*\S/.test(source);
+  const hasMultipleLines = /[\r\n]/.test(source.trim());
   let prose = '';
   let fence = '';
   function flush() {
@@ -72,7 +73,7 @@ function namedTerms(text) {
 function sentenceGroups(text) {
   const spans = [];
   for (const { segment, index } of sentenceSegmenter.segment(text)) {
-    if (!literalSpans(segment).length) continue;
+    if (!literalSpans(segment).length && !CONSEQUENTIAL.test(segment)) continue;
     const previous = spans.at(-1);
     if (previous?.end === index) previous.end += segment.length;
     else spans.push({ start: index, end: index + segment.length });
