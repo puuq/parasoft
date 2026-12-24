@@ -98,6 +98,7 @@ async function rewrite() {
   render();
   const previous = result.value;
   try {
+    let allowDownload = false;
     if (!ready) {
       downloadDialog.returnValue = 'cancel';
       const selection = new Promise(resolve => {
@@ -105,8 +106,9 @@ async function rewrite() {
       });
       downloadDialog.showModal();
       if (await selection !== 'download') return;
+      allowDownload = true;
     }
-    const response = await bridge.rewrite(original, $('rewrite-style').value, true);
+    const response = await bridge.rewrite(original, $('rewrite-style').value, allowDownload);
     if (response.canceled) {
       result.value = previous;
       showNotice('Rewrite canceled.');
