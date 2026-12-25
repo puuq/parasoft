@@ -95,3 +95,28 @@ test('a selection from the open PDF restores exact paragraph spacing without inc
   assert.match(reflowPastedText(different, pdf), /meters turned on/);
   assert.doesNotMatch(reflowPastedText(different, pdf), /lights/);
 });
+
+test('paste joins short wrapped fragments, hyphenated words, and split author citations', () => {
+  const lines = [
+    'Rao (1998) lists self-',
+    'awareness,',
+    'managing emotions and social skills. Another explanation comes from Lau and',
+    'Chen (2005)',
+    ' which states that the',
+    'development of authentic leadership is based on self-awareness.',
+    'Patel et al. (2008) describe the same idea in more detail.'
+  ];
+  const expected = 'Rao (1998) lists self-awareness, managing emotions and social skills. ' +
+    'Another explanation comes from Lau and Chen (2005) which states that the development of authentic leadership ' +
+    'is based on self-awareness. Patel et al. (2008) describe the same idea in more detail.';
+  assert.equal(reflowPastedText(lines.join('\n')), expected);
+  const withoutSentenceBoundary = lines.slice(0, -1);
+  assert.equal(reflowPastedText(withoutSentenceBoundary.join('\n\n')), expected.slice(0, expected.lastIndexOf(' Patel')));
+});
+
+test('manual line joining preserves explicit paragraph and list breaks', () => {
+  const text = 'Overview\nThe first sentence ends here.\nA second sentence belongs next to it.' +
+    '\n\nA separate paragraph stays separate.\n\n- A list item.';
+  assert.equal(reflowPastedText(text), text);
+  assert.equal(reflowPastedText(text, '', { joinWithinParagraph: true }), text.replace('here.\nA', 'here. A'));
+});

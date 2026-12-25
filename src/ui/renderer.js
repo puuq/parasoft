@@ -38,6 +38,8 @@ function render() {
   $('rewrite-label').textContent = rewriting ? 'Rewriting…' : 'Rewrite';
   $('open-file').disabled = busy;
   $('clear').disabled = busy || !source.value;
+  $('join-wraps').hidden = !/\S[ \t]*\n[ \t]*\S/.test(source.value);
+  $('join-wraps').disabled = busy;
   $('copy-result').disabled = busy || !hasResult;
   $('export').disabled = busy || !hasResult;
   $('format').disabled = busy;
@@ -202,6 +204,33 @@ $('copy-result').addEventListener('click', async () => {
     showNotice(error.message, true);
   }
 });
+
+function insertSourceText(text) {
+  const { selectionStart, selectionEnd } = source;
+  // Chromium's insertText keeps this edit in the textarea's native undo history.
+  if (!document.execCommand('insertText', false, text)) {
+    source.setRangeText(text, selectionStart, selectionEnd, 'end');
+    render();
+  }
+}
+
+$('join-wraps').addEventListener('click', () => {
+  if (source.readOnly) return;
+  const { selectionStart, selectionEnd, value } = source;
+  const start = selectionStart === selectionEnd ? 0 : selectionStart;
+  const end = selectionStart === selectionEnd ? value.length : selectionEnd;
+  const selected = value.slice(start, end);
+  const reflowed = reflowPastedText(selected, openedPdfText, { joinWithinParagraph: true });
+  if (selected === reflowed) {
+    showNotice('No wrapped lines found in this selection.');
+    return;
+  }
+  source.focus();
+  source.setSelectionRange(start, end);
+  insertSourceText(reflowed);
+  showNotice('');
+});
+
 source.addEventListener('paste', event => {
   if (source.readOnly || !event.clipboardData) return;
   const text = event.clipboardData.getData('text/plain');
@@ -215,11 +244,7 @@ source.addEventListener('paste', event => {
   }
   if (text.replace(/\r\n?/g, '\n') === reflowed) return;
   event.preventDefault();
-  // Chromium's insertText keeps this paste in the textarea's native undo history.
-  if (!document.execCommand('insertText', false, reflowed)) {
-    source.setRangeText(reflowed, selectionStart, selectionEnd, 'end');
-    render();
-  }
+  insertSourceText(reflowed);
 });
 source.addEventListener('input', render);
 result.addEventListener('input', () => {
