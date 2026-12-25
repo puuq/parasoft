@@ -2,8 +2,19 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { copyedit } = require('../src/copyedit.cjs');
 
-function run(source, rewrite, review = async () => 'none') {
-  return copyedit(source, { rewrite, review }, new AbortController().signal, () => {});
+function run(source, rewrite, review = async () => '') {
+  return copyedit(source, {
+    async rewrite(_paragraph, editable, terms) {
+      const suggestions = {};
+      for (const [key, text] of Object.entries(editable)) suggestions[key] = await rewrite(text, terms);
+      return suggestions;
+    },
+    async review(_paragraph, pairs) {
+      const findings = {};
+      for (const [key, pair] of Object.entries(pairs)) findings[key] = await review(pair.original, pair.revision);
+      return findings;
+    }
+  }, new AbortController().signal, () => {});
 }
 
 test('keeps adjacent plain-text headings, lists, and paragraph order', async () => {
@@ -37,17 +48,16 @@ test('uses the original when a rewrite alters a protected detail', async () => {
   assert.equal(locked.text, source.replace('reported', 'recorded'));
 });
 
-test('reports changes in scope, timing, and roles by paragraph', async () => {
-  const source = 'Residents usually registered for the service.\n\nThe superintendent reviewed the requests.';
-  const draft = await run(source, async text => text.replace('Residents usually', 'Most residents').replace('superintendent', 'secretary'),
-    async original => original.startsWith('Residents') ? 'scope' : 'roles');
+test('restores flagged claims and keeps neighbouring edits', async () => {
+  const source = 'Residents usually registered for the service. The registration was simple.\n\nThe superintendent reviewed the requests.';
+  const draft = await run(source, async text => text.replace('Residents usually', 'Most residents')
+    .replace('was simple', 'was easy').replace('superintendent', 'secretary'),
+  async original => original.startsWith('Residents') || original.includes('superintendent') ? 'Specific claim changed.' : '');
+  assert.equal(draft.text, source.replace('was simple', 'was easy'));
   assert.deepEqual(draft.notes, [
-    { paragraph: 1, detail: 'Check who or what the statement applies to.' },
-    { paragraph: 2, detail: 'Check who did or said what.' }
+    { paragraph: 1, detail: 'Original wording kept where a rewrite could change a claim or a protected detail.' },
+    { paragraph: 2, detail: 'Original wording kept where a rewrite could change a claim or a protected detail.' }
   ]);
-  const timing = await run('The team filed the report during the meeting.',
-    async text => text.replace('during', 'after'), async () => 'timing');
-  assert.match(timing.notes[0].detail, /timing/);
 });
 
 test('rejects stronger certainty or added chronology while keeping valid edits', async () => {
@@ -72,4 +82,23 @@ test('keeps explicit causes, timing, and broad scope in place', async () => {
   });
   assert.deepEqual(seen, ['The team finished its task.']);
   assert.equal(output.text, source.replace('finished its task', 'completed the work'));
+});
+
+test('rewrites cited prose without splitting an author citation or renaming a theory', async () => {
+  const source = 'Rao et al. (2024) connect psychological safety with team learning.';
+  const revision = 'Rao et al. (2024) link team learning to psychological safety.';
+  const result = await run(source, async (text, terms) => {
+    assert.equal(text, source);
+    assert.deepEqual(terms, ['psychological safety']);
+    return revision;
+  });
+  assert.equal(result.text, revision);
+  for (const proposal of [
+    revision.replace('psychological safety', 'mutual trust'),
+    revision.replace('Rao et al. (2024)', 'Lee et al. (2024)'),
+    'Team learning is linked to psychological safety.'
+  ]) {
+    const rejected = await run(source, async () => proposal);
+    assert.equal(rejected.text, source);
+  }
 });

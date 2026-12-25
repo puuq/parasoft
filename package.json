@@ -1,7 +1,7 @@
 {
   "name": "parasoft",
   "productName": "ParaSoft",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "A private, local document rewriting workspace for Windows.",
   "license": "MIT",
   "author": "ParaSoft contributors",

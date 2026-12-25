@@ -1,7 +1,12 @@
 const { splitText } = require('./rewrite.cjs');
 const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 const CONSEQUENTIAL = /\b(?:because|due to|as a result|everyone|everybody|no one|nobody|before|afterwards|earlier)\b/i;
-const MEANING_CUES = /\b(?:not very|not necessarily|can(?:not|['’]t)?|could(?:n['’]t)?|may|might|always|never|sometimes|finally|eventually|initially|already)\b/g;
+const MEANING_CUES = /\b(?:not very|not necessarily|can(?:not|['’]t)?|could(?:n['’]t)?|may|might|always|never|sometimes|finally|eventually|initially|already|alone|only|directly|becomes?)\b/g;
+const FIRST_PERSON = /\b(?:i|me|my|mine|we|us|our|ours)\b/i;
+const ROLE_RELATION = /\b(?:my|your|his|her|their|our) (?:coach|leader|manager|supervisor|teacher|colleague|employee|player|patient)s?\b/gi;
+const THEORY_TERM = /\b(?=(\p{L}[\p{L}-]{2,} (?:intelligence|leadership|safety|theor(?:y|ies)|hypothesis|principle))\b)/giu;
+const GENERIC_DESCRIPTOR = /^(?:all|any|different|each|good|his|its|new|other|our|own|same|some|the|their|this|those|various|your) /i;
+const LITERAL_SPAN = /\b\p{Lu}[\p{L}\p{M}’'-]+(?: (?:and|&) \p{Lu}[\p{L}\p{M}’'-]+| et al\.)? \((?:1[5-9]|20|21)\d{2}[a-z]?\)|\([^()\r\n]*\b(?:1[5-9]|20|21)\d{2}[a-z]?\b[^()\r\n]*\)|“[^”\r\n]+”|"[^"\r\n]+"|https?:\/\/[^\s]+/gu;
 const SPELLINGS = [
   ['analyse', 'analyze'], ['learnt', 'learned'], ['practise', 'practice'],
   ['organisation', 'organization'], ['behaviour', 'behavior'],
@@ -49,7 +54,12 @@ function documentParts(source) {
 }
 
 function literalSpans(text) {
-  return text.match(/\b\p{Lu}[\p{L}\p{M}’'-]+(?: (?:and|&) \p{Lu}[\p{L}\p{M}’'-]+| et al\.)? \((?:1[5-9]|20|21)\d{2}[a-z]?\)|\([^()\r\n]*\b(?:1[5-9]|20|21)\d{2}[a-z]?\b[^()\r\n]*\)|“[^”\r\n]+”|"[^"\r\n]+"|https?:\/\/[^\s]+/gu) || [];
+  return text.match(LITERAL_SPAN) || [];
+}
+
+function theoryTerms(text) {
+  const terms = [...text.matchAll(THEORY_TERM)].map(match => match[1].toLowerCase());
+  return [...new Set(terms.filter(term => !GENERIC_DESCRIPTOR.test(term)))];
 }
 
 function numbers(text) {
@@ -80,23 +90,25 @@ function namedTerms(text) {
   return [...terms];
 }
 
-function sentenceGroups(text) {
-  const spans = [];
+function sentenceRows(text) {
+  const literals = [...text.matchAll(LITERAL_SPAN)];
+  const segments = [];
   for (const { segment, index } of sentenceSegmenter.segment(text)) {
-    if (!literalSpans(segment).length && !CONSEQUENTIAL.test(segment)) continue;
-    const previous = spans.at(-1);
-    if (previous?.end === index) previous.end += segment.length;
-    else spans.push({ start: index, end: index + segment.length });
+    if (literals.some(literal => literal.index < index && index < literal.index + literal[0].length)) {
+      segments[segments.length - 1] += segment;
+    } else {
+      segments.push(segment);
+    }
   }
-  const groups = [];
-  let start = 0;
-  for (const span of spans) {
-    if (span.start > start) groups.push({ text: text.slice(start, span.start), editable: true });
-    groups.push({ text: text.slice(span.start, span.end) });
-    start = span.end;
-  }
-  if (start < text.length) groups.push({ text: text.slice(start), editable: true });
-  return groups;
+  return segments.map((segment, index) => {
+    const text = segment.trimEnd();
+    return {
+      key: 's' + (index + 1),
+      text,
+      gap: segment.slice(text.length),
+      locked: CONSEQUENTIAL.test(text)
+    };
+  });
 }
 
 function preserveSpelling(original, edited) {
@@ -114,25 +126,22 @@ function preserveSpelling(original, edited) {
   return edited;
 }
 
-function containsTerm(text, term) {
+function containsTerm(text, term, flags = 'u') {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\p{L}\\p{M}])${escaped}(?![\\p{L}\\p{M}])`, 'u').test(text);
+  return new RegExp(`(?<![\\p{L}\\p{M}])${escaped}(?![\\p{L}\\p{M}])`, flags).test(text);
 }
 
 function protectsContent(original, edited, names) {
-  if (!edited || /[\r\n]/.test(edited) || /^\s*(?:#|\*\*|>)/.test(edited)) return false;
+  if (!edited || /[\r\n]/.test(edited) || /^\s*(?:#|\*\*|>|[-*+•]\s|\d+[.)]\s)/.test(edited)) return false;
   if (JSON.stringify(numbers(original)) !== JSON.stringify(numbers(edited))) return false;
   if (JSON.stringify(literalSpans(original)) !== JSON.stringify(literalSpans(edited))) return false;
   if (meaningCues(original) !== meaningCues(edited)) return false;
-  return names.every(name => containsTerm(edited, name));
+  if (FIRST_PERSON.test(original) !== FIRST_PERSON.test(edited) || CONSEQUENTIAL.test(edited)) return false;
+  if (/^by \p{L}+ing\b/iu.test(edited) && !/^by \p{L}+ing\b/iu.test(original)) return false;
+  return names.every(name => containsTerm(edited, name)) &&
+    (original.match(ROLE_RELATION) || []).every(role => containsTerm(edited, role, 'iu')) &&
+    theoryTerms(original).every(term => containsTerm(edited, term, 'iu'));
 }
-
-const REVIEW_LABELS = {
-  scope: 'Check who or what the statement applies to.',
-  timing: 'Check the order or timing of events.',
-  roles: 'Check who did or said what.',
-  meaning: 'Check whether a claim, qualification, or detail changed.'
-};
 
 async function copyedit(source, engine, signal, progress) {
   const parts = documentParts(source);
@@ -150,37 +159,44 @@ async function copyedit(source, engine, signal, progress) {
     paragraph += 1;
     progress({ stage: 'rewrite', current: paragraph, total });
     let edited = '';
-    const warnings = new Set();
     let rejected = false;
+    let reviewed = false;
     const paragraphNames = namedTerms(part.text);
-    for (const group of sentenceGroups(part.text)) {
-      if (!group.editable || !group.text.trim()) {
-        edited += group.text;
+    for (const chunk of splitText(part.text, 1600)) {
+      const rows = sentenceRows(chunk.text);
+      const editable = Object.fromEntries(rows.filter(row => !row.locked).map(row => [row.key, row.text]));
+      if (!Object.keys(editable).length) {
+        edited += chunk.text + chunk.gap;
         continue;
       }
-      const [leading, body, trailing] = group.text.match(/^(\s*)([\s\S]*?)(\s*)$/).slice(1);
-      edited += leading;
-      for (const chunk of splitText(body, 1600)) {
-        const names = paragraphNames.filter(name => containsTerm(chunk.text, name));
-        const suggestion = await engine.rewrite(chunk.text, names, signal);
-        const candidate = preserveSpelling(chunk.text, suggestion);
-        const accepted = protectsContent(chunk.text, candidate, names);
-        if (!accepted) {
+      const suggestions = await engine.rewrite(chunk.text, editable, theoryTerms(chunk.text), signal);
+      const pairs = {};
+      for (const { key, text, locked } of rows) {
+        if (locked) continue;
+        const suggestion = preserveSpelling(text, suggestions[key]?.trim() || text);
+        if (suggestion === text) continue;
+        const names = paragraphNames.filter(name => containsTerm(text, name));
+        if (protectsContent(text, suggestion, names)) {
+          pairs[key] = { original: text, revision: suggestion };
+        } else {
           rejected = true;
-        } else if (candidate !== chunk.text.replace(/\s+/g, ' ')) {
-          const warning = REVIEW_LABELS[await engine.review(chunk.text, candidate, signal)];
-          if (warning) warnings.add(warning);
         }
-        edited += (accepted ? candidate : chunk.text) + chunk.gap.replace(/\s+/g, ' ');
       }
-      edited += trailing;
+      const issues = Object.keys(pairs).length ? await engine.review(chunk.text, pairs, signal) : {};
+      for (const { key, text, gap } of rows) {
+        const accepted = pairs[key] && issues[key] === '';
+        if (pairs[key] && !accepted) reviewed = true;
+        edited += (accepted ? pairs[key].revision : text) + gap;
+      }
+      edited += chunk.gap;
     }
     if (JSON.stringify(literalSpans(part.text)) !== JSON.stringify(literalSpans(edited))) {
       edited = part.text;
       rejected = true;
     }
-    if (rejected) warnings.add('Original wording kept where a protected detail, qualifier, or paragraph boundary changed.');
-    if (warnings.size) notes.push({ paragraph, detail: [...warnings].join(' ') });
+    if (rejected || reviewed) {
+      notes.push({ paragraph, detail: 'Original wording kept where a rewrite could change a claim or a protected detail.' });
+    }
     output += edited;
     progress({ stage: 'preview', text: output });
   }

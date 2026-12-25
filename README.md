@@ -14,7 +14,7 @@ Open a file or paste a draft, click Rewrite, and compare both versions side by s
 ## Get started
 
 1. Download the `ParaSoft-Setup-*-x64.exe` installer from the [latest GitHub release](https://github.com/puuq/parasoft/releases/latest) and run it on **Windows 10 or 11 x64**.
-2. Open a **PDF, DOCX, or TXT** file, or paste text into **Original**. Click **Rewrite** and approve the one-time **2.50 GB** model download. Allow about **5 GB** of free disk space for the app and model.
+2. Open a **PDF, DOCX, or TXT** file, or paste text into **Original**. Click **Rewrite** and approve the one-time **7.66 GB** model download. Allow about **10 GB** of free disk space for the app and model. We recommend at least **16 GB of RAM**.
 3. Review and edit the result, then copy it or export it as **DOCX, PDF, or TXT**.
 
 ParaSoft is free to use without an account, API key, or subscription. To update, close the app and run the latest installer over your current version. The app reuses a downloaded model when the release uses the same model.
@@ -34,7 +34,7 @@ Get-FileHash -Path .\ParaSoft-Setup-*-x64.exe -Algorithm SHA256
 
 ## Working with drafts
 
-- **Compare changes while you edit.** The original and rewrite sit side by side. ParaSoft keeps recognised headings and paragraphs in order and checks edits for changes to detected names, citations, numbers, and qualifiers. Open **Review paragraphs** when it appears to see which passages to check.
+- **Compare changes while you edit.** The original and rewrite sit side by side. ParaSoft keeps recognised headings and paragraphs in order and checks edits for changes to detected names, citations, numbers, and qualifiers. Open **Review paragraphs** when it appears to see where ParaSoft kept the original wording.
 - **Clean up pasted PDF text.** ParaSoft joins obvious line wraps in pasted prose. If breaks remain, select the affected text and click **Join wraps** under **Original**. You can undo the change with **Ctrl+Z**.
 - **Export clean text.** ParaSoft reads selectable PDF text. Run OCR on scanned pages before importing them. Exports create fresh documents from the edited text. To keep the original layout, tables, or images, copy the revision back into your source document.
 
@@ -50,9 +50,9 @@ Review the finished draft for meaning and accuracy, especially dates, quotations
 
 ## How it runs offline
 
-ParaSoft downloads the [Qwen3 4B Instruct model](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) from Hugging Face after you approve the first download. It verifies the file before using it. Rewrites then run on your PC through [llama.cpp](https://github.com/ggml-org/llama.cpp) using the CPU. Drafts stay on your device, and the app keeps no draft history.
+ParaSoft downloads and verifies the model file from Hugging Face after you approve it. Rewrites then run on your PC using the CPU. Drafts stay on your device, and the app keeps no draft history. [Gemma 4 12B model download](https://huggingface.co/bartowski/gemma-4-12B-it-GGUF) · [llama.cpp runtime](https://github.com/ggml-org/llama.cpp)
 
-Rewriting can take longer on older PCs or with long documents. ParaSoft rewrites longer drafts in sections and shows its progress.
+Rewriting takes a few minutes for a short document on a typical desktop CPU. ParaSoft rewrites longer drafts in sections and shows its progress.
 
 ## Build from source
 
