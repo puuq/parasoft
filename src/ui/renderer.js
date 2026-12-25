@@ -199,6 +199,25 @@ $('copy-result').addEventListener('click', async () => {
     showNotice(error.message, true);
   }
 });
+source.addEventListener('paste', event => {
+  if (source.readOnly || !event.clipboardData) return;
+  const text = event.clipboardData.getData('text/plain');
+  if (!text) return;
+  const reflowed = reflowPastedText(text);
+  const { selectionStart, selectionEnd, maxLength } = source;
+  if (reflowed.length + source.value.length - (selectionEnd - selectionStart) > maxLength) {
+    event.preventDefault();
+    showNotice('The paste would exceed 250,000 characters. Try a smaller selection.', true);
+    return;
+  }
+  if (text.replace(/\r\n?/g, '\n') === reflowed) return;
+  event.preventDefault();
+  // Chromium's insertText keeps this paste in the textarea's native undo history.
+  if (!document.execCommand('insertText', false, reflowed)) {
+    source.setRangeText(reflowed, selectionStart, selectionEnd, 'end');
+    render();
+  }
+});
 source.addEventListener('input', render);
 result.addEventListener('input', () => {
   resultEdited = true;

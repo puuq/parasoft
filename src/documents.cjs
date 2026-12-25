@@ -1,6 +1,8 @@
 const { open } = require('node:fs/promises');
-const { extname, basename } = require('node:path');
+const { extname, basename, dirname, join, sep } = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { Document, Paragraph, Packer, TextRun } = require('docx');
+const { reflowPdfPage } = require('./pdf-text.cjs');
 
 const MAX_TEXT = 250_000;
 const MAX_FILE = 35 * 1024 * 1024;
@@ -24,7 +26,15 @@ function decodeText(data) {
 
 async function readPdf(data) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const loading = getDocument({ data: new Uint8Array(data), isEvalSupported: false, useSystemFonts: true });
+  const resources = dirname(require.resolve('pdfjs-dist/package.json'));
+  const loading = getDocument({
+    data: new Uint8Array(data),
+    isEvalSupported: false,
+    useSystemFonts: true,
+    cMapUrl: pathToFileURL(join(resources, 'cmaps') + sep).href,
+    cMapPacked: true,
+    standardFontDataUrl: pathToFileURL(join(resources, 'standard_fonts') + sep).href
+  });
   try {
     const pdf = await loading.promise;
     const pages = [];
@@ -32,31 +42,11 @@ async function readPdf(data) {
     let length = 0;
     for (let index = 1; index <= pdf.numPages; index += 1) {
       const page = await pdf.getPage(index);
-      const { items } = await page.getTextContent();
-      const lines = [];
-      let line = '';
-      let previousY;
-      let previousEnd;
-      for (const item of items) {
-        if (!('str' in item)) continue;
-        const [, , , , x, y] = item.transform;
-        const height = Math.max(item.height, 8);
-        if (line && previousY !== undefined && Math.abs(y - previousY) > height * 0.55) {
-          lines.push(line.trim());
-          if (Math.abs(y - previousY) > height * 1.7) lines.push('');
-          line = '';
-        }
-        if (line && x - previousEnd > 1 && !/\s$/.test(line) && !/^\s/.test(item.str)) line += ' ';
-        line += item.str;
-        previousY = y;
-        previousEnd = x + item.width;
-        if (item.hasEOL && line.trim()) {
-          lines.push(line.trim());
-          line = '';
-        }
-      }
-      if (line.trim()) lines.push(line.trim());
-      const text = lines.join('\n').trim();
+      const [{ items }, structure] = await Promise.all([
+        page.getTextContent({ includeMarkedContent: true }),
+        page.getStructTree().catch(() => null)
+      ]);
+      const text = reflowPdfPage(items, structure);
       if (text) pages.push(text);
       else emptyPages += 1;
       length += text.length + 2;
