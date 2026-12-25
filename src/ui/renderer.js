@@ -10,6 +10,7 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
 let ready = false;
 let operation = '';
 let documentName = '';
+let openedPdfText = '';
 let resultOrigin = '';
 let resultEdited = false;
 let originalNumbers = '';
@@ -87,6 +88,7 @@ async function openDocument() {
     if (document) {
       if ((source.value || result.value) && !window.confirm('Replace the current draft and rewrite with this document?')) return;
       documentName = document.name;
+      openedPdfText = document.format === 'pdf' ? document.text : '';
       source.value = document.text;
       $('source-name').textContent = document.name;
       result.value = '';
@@ -186,6 +188,7 @@ $('cancel').addEventListener('click', async () => {
 $('clear').addEventListener('click', () => {
   source.value = '';
   documentName = '';
+  openedPdfText = '';
   $('source-name').textContent = 'Untitled draft';
   showNotice('');
   render();
@@ -203,7 +206,7 @@ source.addEventListener('paste', event => {
   if (source.readOnly || !event.clipboardData) return;
   const text = event.clipboardData.getData('text/plain');
   if (!text) return;
-  const reflowed = reflowPastedText(text);
+  const reflowed = reflowPastedText(text, openedPdfText);
   const { selectionStart, selectionEnd, maxLength } = source;
   if (reflowed.length + source.value.length - (selectionEnd - selectionStart) > maxLength) {
     event.preventDefault();

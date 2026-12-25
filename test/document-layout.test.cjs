@@ -64,3 +64,34 @@ test('paste preserves completed paragraphs and preformatted content', () => {
   const preformatted = 'Notes\n```\n    key: value\n    another: value\n```';
   assert.equal(reflowPastedText(preformatted), preformatted);
 });
+
+test('clipboard citation fragments rejoin even when the visual line is short', () => {
+  const pasted = [
+    'The technicians gathered in the control room and described their work in detail,',
+    'including the results of earlier tests',
+    '(Rao, 2024, Appendix 2)',
+    ". It's a",
+    'useful example of how the team checked and recorded its measurements.',
+    'Nguyen (1998)',
+    ' describes five ways to record the measurements and review the data. Lim et al.',
+    '(2008)',
+    ' explain how to check for mistakes.'
+  ].join('\n');
+  const expected = 'The technicians gathered in the control room and described their work in detail, ' +
+    "including the results of earlier tests (Rao, 2024, Appendix 2). It's a " +
+    'useful example of how the team checked and recorded its measurements.\n\n' +
+    'Nguyen (1998) describes five ways to record the measurements and review the data. ' +
+    'Lim et al. (2008) explain how to check for mistakes.';
+  assert.equal(reflowPastedText(pasted), expected);
+});
+
+test('a selection from the open PDF restores exact paragraph spacing without including nearby text', () => {
+  const pdf = 'Background\n\nThe team checked the equipment (Ali, 2024). The lights turned on.\n\n' +
+    'Chen (2022) recorded the results in the log. The test ended.\n\nReferences';
+  const excerpt = '(Ali, 2024). The lights turned on.\n\nChen (2022) recorded the results';
+  const pasted = '(Ali, 2024)\n. The lights turned on.\nChen (2022)\n recorded the results';
+  assert.equal(reflowPastedText(pasted, pdf), excerpt);
+  const different = pasted.replace('lights', 'meters');
+  assert.match(reflowPastedText(different, pdf), /meters turned on/);
+  assert.doesNotMatch(reflowPastedText(different, pdf), /lights/);
+});
