@@ -1,36 +1,62 @@
-# ParaSoft
+<p align="center">
+  <img src="assets/icon.png" width="68" height="68" alt="">
+</p>
 
-ParaSoft is a free Windows desktop editor that rewrites drafts with a model running on your PC. Compare the original and rewrite side by side, edit the result, and export it in the format you need.
+<h1 align="center">ParaSoft</h1>
 
-## Download for Windows
+<p align="center"><strong>Free, open-source document rewriting for Windows.</strong><br>
+Open a file or paste a draft, click Rewrite, and compare both versions side by side.</p>
 
-1. Open [GitHub Releases](https://github.com/puuq/parasoft/releases) and download `ParaSoft-Setup-*-x64.exe`.
-2. Install ParaSoft on a Windows 10 or 11 x64 PC.
-3. Open a PDF, DOCX, or TXT file, or paste text into **Original**, then click **Rewrite**. ParaSoft edits sentences in context and keeps recognized headings and paragraphs in order.
-4. Confirm the one-time 2.50 GB Qwen3 4B Instruct model download. Allow about 5 GB of free disk space for the installation and model.
-5. Review or edit the result. If a **Review paragraphs** link appears, check the flagged paragraphs against the original. Choose **DOCX**, **PDF**, or **TXT**, then click **Export**.
+<p align="center"><a href="https://github.com/puuq/parasoft/releases/latest"><strong>Download for Windows</strong></a> · <a href="#how-it-runs-offline">How it runs offline</a> · <a href="#build-from-source">Build from source</a></p>
 
-The model runs on the CPU. Longer drafts take longer and are processed in sections. No subscription, account, or API key is required. The app contacts Hugging Face to download the model weights. Your drafts are processed locally and can be rewritten and exported offline after setup. The app does not save a draft history.
+![ParaSoft showing a test report and its editable rewrite side by side, with the export format picker and Rewrite button below](assets/workspace.png)
 
-PDF import extracts selectable text. Image-only or scanned PDFs require OCR before import. ParaSoft uses the text of the source document and creates a fresh export. Original page layout, tables, images, and Word styles do not carry over. Check names, citations, numbers, and technical terms in the rewrite before using it.
+## Get started
 
-ParaSoft keeps sentences with recognized citations, quotes, and certain explicit signals of cause, timing, or scope intact. It checks proposed edits for changes to detected names, numbers, and qualifiers and keeps the original wording if a check fails. A local review pass flags other possible changes in meaning for you to check.
+1. Download the `ParaSoft-Setup-*-x64.exe` installer from the [latest GitHub release](https://github.com/puuq/parasoft/releases/latest) and run it on **Windows 10 or 11 x64**.
+2. Open a **PDF, DOCX, or TXT** file, or paste text into **Original**. Click **Rewrite** and approve the one-time **2.50 GB** model download. Allow about **5 GB** of free disk space for the app and model.
+3. Review and edit the result, then copy it or export it as **DOCX, PDF, or TXT**.
 
-The installer is unsigned. Windows may show a SmartScreen prompt on first install.
+ParaSoft is free to use without an account, API key, or subscription. To update, close the app and run the latest installer over your current version. The app reuses a downloaded model when the release uses the same model.
 
-To update ParaSoft, close it and run the new installer from GitHub Releases over your current installation. The app reuses the downloaded model when the version uses the same model.
+> **Windows installer notice.** The installer is unsigned, so Windows may show a SmartScreen prompt. The official downloads are under [GitHub Releases](https://github.com/puuq/parasoft/releases).
 
-## Keyboard shortcuts
+<details>
+<summary>Verify the installer download</summary>
+
+GitHub publishes a SHA-256 digest for each uploaded installer in the [latest release metadata](https://api.github.com/repos/puuq/parasoft/releases/latest). In PowerShell, run the command below in your download folder and compare the hash for your installer with the matching asset’s `digest` value.
+
+```powershell
+Get-FileHash -Path .\ParaSoft-Setup-*-x64.exe -Algorithm SHA256
+```
+
+</details>
+
+## Working with drafts
+
+- **Compare changes while you edit.** The original and rewrite sit side by side. ParaSoft keeps recognised headings and paragraphs in order and checks edits for changes to detected names, citations, numbers, and qualifiers. Open **Review paragraphs** when it appears to see which passages to check.
+- **Clean up pasted PDF text.** ParaSoft joins obvious line wraps in pasted prose. If breaks remain, select the affected text and click **Join wraps** under **Original**. You can undo the change with **Ctrl+Z**.
+- **Export clean text.** ParaSoft reads selectable PDF text. Run OCR on scanned pages before importing them. Exports create fresh documents from the edited text. To keep the original layout, tables, or images, copy the revision back into your source document.
+
+Review the finished draft for meaning and accuracy, especially dates, quotations, and technical details. The checks can miss changes.
+
+### Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| Ctrl+O | Open document |
-| Ctrl+Enter | Rewrite |
-| Ctrl+S | Export rewrite |
+| **Ctrl+O** | Open a document |
+| **Ctrl+Enter** | Rewrite |
+| **Ctrl+S** | Export the rewrite |
+
+## How it runs offline
+
+ParaSoft downloads the [Qwen3 4B Instruct model](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) from Hugging Face after you approve the first download. It verifies the file before using it. Rewrites then run on your PC through [llama.cpp](https://github.com/ggml-org/llama.cpp) using the CPU. Drafts stay on your device, and the app keeps no draft history.
+
+Rewriting can take longer on older PCs or with long documents. ParaSoft rewrites longer drafts in sections and shows its progress.
 
 ## Build from source
 
-Use Node.js 22 or newer and PowerShell 7 on Windows x64.
+On Windows x64, use Node.js 22 or newer and PowerShell 7.
 
 ```powershell
 npm ci
@@ -38,6 +64,10 @@ npm run runtime
 npm start
 ```
 
-`npm run dist` creates the NSIS installer in `dist/`. ParaSoft pins and checks the llama.cpp runtime archive during the build and verifies the model file on first download. The GitHub Actions workflow builds the installer on pushes to `main` and attaches it to GitHub Releases when a version tag is pushed.
+Run `npm test` for the regression tests. Run `npm run dist` to build the Windows installer into `dist/`. The [release workflow](.github/workflows/windows.yml) builds the installer on GitHub.
 
-The app uses Electron, llama.cpp, Qwen 2.5, PDF.js, Mammoth, and docx. See [third-party notices](THIRD-PARTY.md) for details.
+## License and feedback
+
+ParaSoft’s source code is licensed under the [MIT License](LICENSE). The [third-party notices](THIRD-PARTY.md) cover the bundled components and the downloadable model.
+
+Report a bug or suggest an improvement on [GitHub Issues](https://github.com/puuq/parasoft/issues). Include the app version and steps to reproduce the issue. A short, non-sensitive example is enough for most text or import bugs.
