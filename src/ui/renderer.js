@@ -12,6 +12,7 @@ let operation = '';
 let documentName = '';
 let openedPdfText = '';
 let resultOrigin = '';
+let resultKind = '';
 let resultEdited = false;
 let originalNumbers = '';
 let reviewNotes = [];
@@ -34,6 +35,7 @@ function render() {
   const rewriting = operation === 'rewrite';
   const hasSource = Boolean(source.value.trim());
   const hasResult = Boolean(result.value.trim());
+  $('polish').disabled = busy || !hasSource;
   $('rewrite').disabled = busy || !hasSource;
   $('rewrite-label').textContent = rewriting ? 'Rewriting…' : 'Rewrite';
   $('open-file').disabled = busy;
@@ -76,7 +78,7 @@ function showNotice(message, error = false) {
 
 function setModelStatus(available) {
   ready = available;
-  modelStatus.textContent = ready ? 'Model ready' : 'Model setup required';
+  modelStatus.textContent = ready ? 'Gemma ready' : 'Gemma optional';
   modelStatus.classList.toggle('ready', ready);
 }
 
@@ -88,13 +90,14 @@ async function openDocument() {
   try {
     const document = await bridge.openDocument();
     if (document) {
-      if ((source.value || result.value) && !window.confirm('Replace the current draft and rewrite with this document?')) return;
+      if ((source.value || result.value) && !window.confirm('Replace the current draft and result with this document?')) return;
       documentName = document.name;
       openedPdfText = document.format === 'pdf' ? document.text : '';
       source.value = document.text;
       $('source-name').textContent = document.name;
       result.value = '';
       resultOrigin = '';
+      resultKind = '';
       resultEdited = false;
       reviewNotes = [];
       showNotice(document.warning || `${document.format.toUpperCase()} imported`);
@@ -105,6 +108,33 @@ async function openDocument() {
     operation = '';
     render();
     source.focus();
+  }
+}
+
+function setResult(response, original, kind) {
+  result.value = response.text;
+  resultOrigin = original;
+  resultKind = kind;
+  originalNumbers = numberSignature(original);
+  resultEdited = false;
+  reviewNotes = response.notes;
+}
+
+async function polish() {
+  if (operation || !source.value.trim()) return;
+  const original = source.value;
+  operation = 'polish';
+  showNotice('');
+  render();
+  try {
+    const response = await bridge.polish(original);
+    setResult(response, original, 'polish');
+    showNotice(response.changed ? 'Polish complete.' : 'No automatic edits found.');
+  } catch (error) {
+    showNotice(error.message, true);
+  } finally {
+    operation = '';
+    render();
   }
 }
 
@@ -134,11 +164,7 @@ async function rewrite() {
       result.value = previous;
       showNotice('Rewrite canceled.');
     } else {
-      result.value = response.text;
-      resultOrigin = original;
-      originalNumbers = numberSignature(original);
-      resultEdited = false;
-      reviewNotes = response.notes;
+      setResult(response, original, 'rewrite');
       showNotice('Rewrite complete.');
     }
   } catch (error) {
@@ -156,7 +182,7 @@ async function exportResult() {
   showNotice('');
   render();
   try {
-    const file = await bridge.saveDocument(result.value, $('format').value, documentName);
+    const file = await bridge.saveDocument(result.value, $('format').value, documentName, resultKind);
     if (file) showNotice(`Saved ${file}`);
   } catch (error) {
     showNotice(error.message, true);
@@ -167,9 +193,13 @@ async function exportResult() {
 }
 
 $('open-file').addEventListener('click', openDocument);
+$('polish').addEventListener('click', polish);
 $('rewrite').addEventListener('click', rewrite);
 $('export').addEventListener('click', exportResult);
 $('result-review').addEventListener('click', () => {
+  $('review-description').textContent = resultKind === 'polish'
+    ? 'Check these paragraphs for repeated sentence openings.'
+    : 'See where ParaSoft kept original wording during its checks.';
   const items = reviewNotes.map(({ paragraph, detail }) => {
     const item = document.createElement('li');
     item.textContent = `Paragraph ${paragraph}. ${detail}`;
@@ -199,7 +229,7 @@ $('clear').addEventListener('click', () => {
 $('copy-result').addEventListener('click', async () => {
   try {
     await bridge.copy(result.value);
-    showNotice('Rewrite copied.');
+    showNotice('Result copied.');
   } catch (error) {
     showNotice(error.message, true);
   }
@@ -253,7 +283,7 @@ result.addEventListener('input', () => {
 });
 document.addEventListener('keydown', event => {
   if (!event.ctrlKey || event.altKey || event.repeat || downloadDialog.open || reviewDialog.open) return;
-  const commands = { o: openDocument, Enter: rewrite, s: exportResult };
+  const commands = { o: openDocument, Enter: event.shiftKey ? rewrite : polish, s: exportResult };
   if (!Object.hasOwn(commands, event.key)) return;
   event.preventDefault();
   commands[event.key]();

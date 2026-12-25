@@ -5,6 +5,7 @@ const { basename, join } = require('node:path');
 const { FORMATS, importDocument, validateText, createDocx, printHtml } = require('./documents.cjs');
 const { MODEL, LocalEngine, modelReady, downloadModel } = require('./rewrite.cjs');
 const { copyedit } = require('./copyedit.cjs');
+const { polishText } = require('./polish.cjs');
 
 let window;
 let engine;
@@ -95,6 +96,7 @@ if (!app.requestSingleInstanceLock()) {
     engine = new LocalEngine(join(runtimeFolder, 'llama-server.exe'), modelPath);
 
     protectedHandler('model:status', () => modelReady(modelPath));
+    protectedHandler('document:polish', text => polishText(validateText(text)));
     protectedHandler('document:copy', text => clipboard.writeText(validateText(text)));
     protectedHandler('document:open', async () => {
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {
@@ -104,14 +106,14 @@ if (!app.requestSingleInstanceLock()) {
       });
       return canceled ? null : importDocument(filePaths[0]);
     });
-    protectedHandler('document:save', async (text, format, sourceName) => {
+    protectedHandler('document:save', async (text, format, sourceName, operation) => {
       validateText(text);
       if (!FORMATS.includes(format)) throw new Error('Choose PDF, DOCX, or TXT.');
       const name = typeof sourceName === 'string' ? basename(sourceName).replace(/\.[^.]+$/, '') : '';
       const sanitized = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').slice(0, 100).trim();
       const { canceled, filePath } = await dialog.showSaveDialog(window, {
         title: 'Export rewrite',
-        defaultPath: `${sanitized || 'document'}-rewrite.${format}`,
+        defaultPath: `${sanitized || 'document'}-${operation === 'polish' ? 'polished' : 'rewrite'}.${format}`,
         filters: [{ name: format.toUpperCase(), extensions: [format] }]
       });
       if (canceled || !filePath) return null;

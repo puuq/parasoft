@@ -27,10 +27,10 @@
   </header>
 
   <main class="workspace">
-    <section class="workbench" aria-label="Document rewriting workspace">
+    <section class="workbench" aria-label="Document editing workspace">
       <header class="masthead">
         <div>
-          <h1>Document rewrite</h1>
+          <h1>Document editor</h1>
           <p>Open a document or paste text into Original.</p>
         </div>
         <button id="open-file" class="button open" type="button" title="Open document (Ctrl+O)">
@@ -63,16 +63,16 @@
 
         <section class="editor rewritten">
           <header class="editor-head">
-            <label for="result">Rewrite</label>
+            <label for="result">Result</label>
             <button id="copy-result" type="button" class="text-button" disabled>
               <svg><use href="#copy"></use></svg> Copy
             </button>
           </header>
           <div class="result-area">
-            <textarea id="result" maxlength="250000" spellcheck="false" aria-label="Rewrite"></textarea>
+            <textarea id="result" maxlength="250000" spellcheck="false"></textarea>
             <div id="result-empty" class="empty" aria-hidden="true">
               <span class="empty-icon"><svg><use href="#edit"></use></svg></span>
-              <span>Your rewrite will appear here.</span>
+              <span>Your edits will appear here.</span>
             </div>
           </div>
           <footer class="editor-foot">
@@ -84,7 +84,10 @@
       </div>
 
       <footer class="actions">
-        <button id="rewrite" type="button" class="button primary" disabled title="Rewrite (Ctrl+Enter)">
+        <button id="polish" type="button" class="button primary" disabled title="Polish without a model (Ctrl+Enter)">
+          Polish<svg><use href="#arrow"></use></svg>
+        </button>
+        <button id="rewrite" type="button" class="button" disabled title="Rewrite with Gemma (Ctrl+Shift+Enter)">
           <span id="rewrite-label">Rewrite</span><svg><use href="#arrow"></use></svg>
         </button>
         <button id="cancel" type="button" class="button" hidden>Cancel</button>
@@ -101,7 +104,7 @@
             </select>
             <svg><use href="#chevron"></use></svg>
           </div>
-          <button id="export" type="button" class="button" disabled title="Export rewrite (Ctrl+S)">
+          <button id="export" type="button" class="button" disabled title="Export result (Ctrl+S)">
             <svg><use href="#download"></use></svg> Export
           </button>
         </div>
@@ -116,8 +119,8 @@
 
   <dialog id="download-dialog" aria-labelledby="download-heading">
     <form method="dialog">
-      <h2 id="download-heading">Set up the local model</h2>
-      <p>Download Gemma 4 12B (7.66 GB) once. After setup, you can rewrite and export offline.</p>
+      <h2 id="download-heading">Set up Rewrite</h2>
+      <p>Download Gemma 4 12B (7.66 GB) once to rewrite offline. Polish is ready to use without a model.</p>
       <div class="dialog-actions">
         <button class="button" value="cancel" autofocus>Cancel</button>
         <button class="button primary" value="download"><svg><use href="#download"></use></svg> Download and rewrite</button>
@@ -126,8 +129,8 @@
   </dialog>
   <dialog id="review-dialog" aria-labelledby="review-heading">
     <form method="dialog">
-      <h2 id="review-heading">Rewrite checks</h2>
-      <p>See where ParaSoft kept original wording during its checks.</p>
+      <h2 id="review-heading">Review notes</h2>
+      <p id="review-description"></p>
       <ul id="review-notes"></ul>
       <div class="dialog-actions">
         <button class="button" value="close" autofocus>Close</button>
