@@ -2,10 +2,11 @@ const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net } = require('e
 const { mkdtemp, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { basename, join } = require('node:path');
-const { FORMATS, importDocument, validateText, createDocx, printHtml } = require('./documents.cjs');
+const { FORMATS, MAX_TEXT, importDocument, validateText, createDocx, printHtml } = require('./documents.cjs');
 const { MODEL, LocalEngine, modelReady, downloadModel } = require('./rewrite.cjs');
 const { copyedit } = require('./copyedit.cjs');
 const { polishText } = require('./polish.cjs');
+const { reviewChanges } = require('./review.cjs');
 
 let window;
 let engine;
@@ -97,6 +98,12 @@ if (!app.requestSingleInstanceLock()) {
 
     protectedHandler('model:status', () => modelReady(modelPath));
     protectedHandler('document:polish', text => polishText(validateText(text)));
+    protectedHandler('document:review', (original, result) => {
+      if ([original, result].some(text => typeof text !== 'string' || text.length > MAX_TEXT)) {
+        throw new Error('Use drafts up to 250,000 characters.');
+      }
+      return reviewChanges(original, result);
+    });
     protectedHandler('document:copy', text => clipboard.writeText(validateText(text)));
     protectedHandler('document:open', async () => {
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {

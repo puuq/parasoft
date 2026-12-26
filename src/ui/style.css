@@ -142,7 +142,16 @@ dialog { width: min(440px, 88vw); border: 1px solid #4c7297; border-radius: 13px
 dialog::backdrop { background: #060c16ba; }
 dialog h2 { margin: 0 0 9px; font-size: 21px; font-weight: 650; }
 dialog p { color: #bbccdf; margin: 0; line-height: 1.55; font-size: 14px; }
-#review-notes { max-height: 45vh; overflow: auto; padding-left: 20px; color: #dbe8f5; font-size: 14px; line-height: 1.55; }
+#review-dialog { width: min(1000px, 92vw); max-height: 90vh; overflow: auto; }
+#review-alerts, #review-notes { max-height: 17vh; overflow: auto; padding-left: 20px; overflow-wrap: anywhere; color: #dbe8f5; font-size: 14px; line-height: 1.55; }
+#review-alerts { color: #ffd391; }
+.review-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+.review-comparison section { border: 1px solid #35485e; border-radius: 8px; overflow: hidden; background: #0d1521; }
+.review-comparison h3 { margin: 0; padding: 9px 13px; border-bottom: 1px solid #35485e; font-size: 14px; }
+.review-comparison pre { max-height: 44vh; min-height: 120px; overflow: auto; margin: 0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; line-height: 1.6; }
+.review-comparison del { color: #ffdad7; background: #542e39; }
+.review-comparison ins { color: #c3f4dd; background: #204838; text-decoration: none; }
+#review-retained summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 #review-notes li + li { margin-top: 8px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
 @media (max-height: 690px) {

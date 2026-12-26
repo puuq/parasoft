@@ -1,7 +1,7 @@
 {
   "name": "parasoft",
   "productName": "ParaSoft",
-  "version": "0.4.5",
+  "version": "0.4.9",
   "description": "A private, local document rewriting workspace for Windows.",
   "license": "MIT",
   "author": "ParaSoft contributors",
@@ -45,6 +45,7 @@
     }
   },
   "dependencies": {
+    "diff": "8.0.4",
     "docx": "9.20.0",
     "mammoth": "1.13.1",
     "pdfjs-dist": "6.5.438"

@@ -77,7 +77,7 @@
           </div>
           <footer class="editor-foot">
             <span id="result-count">0 words</span>
-            <button id="result-review" class="text-button review" type="button" hidden></button>
+            <button id="result-review" class="text-button" type="button" hidden>Review changes</button>
             <span id="result-status"></span>
           </footer>
         </section>
@@ -129,9 +129,23 @@
   </dialog>
   <dialog id="review-dialog" aria-labelledby="review-heading">
     <form method="dialog">
-      <h2 id="review-heading">Review notes</h2>
+      <h2 id="review-heading">Review changes</h2>
       <p id="review-description"></p>
-      <ul id="review-notes"></ul>
+      <ul id="review-alerts" hidden></ul>
+      <div class="review-comparison">
+        <section aria-labelledby="review-original-heading">
+          <h3 id="review-original-heading">Original</h3>
+          <pre id="review-original" tabindex="0"></pre>
+        </section>
+        <section aria-labelledby="review-result-heading">
+          <h3 id="review-result-heading">Result</h3>
+          <pre id="review-result" tabindex="0"></pre>
+        </section>
+      </div>
+      <details id="review-retained" hidden>
+        <summary id="review-retained-label"></summary>
+        <ul id="review-notes"></ul>
+      </details>
       <div class="dialog-actions">
         <button class="button" value="close" autofocus>Close</button>
       </div>

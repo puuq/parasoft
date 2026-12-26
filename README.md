@@ -35,7 +35,8 @@ Get-FileHash -Path .\ParaSoft-Setup-*-x64.exe -Algorithm SHA256
 ## Working with drafts
 
 - **Polish a draft.** Fix common duplicate words, spacing, and clear line wraps. ParaSoft simplifies a small set of wordy phrases and flags repeated sentence openings for review.
-- **Rewrite with optional Gemma.** Restructure sentences and compare the result with the original. ParaSoft keeps recognised headings and paragraphs in order and checks edits for changes to detected names, citations, numbers, and qualifiers.
+- **Rewrite with optional Gemma.** Restructure sentences with one click. ParaSoft checks edits against detected names, citations, numbers, and qualifiers. It retries retained sentences once and can combine neighboring sentences that repeat the same idea.
+- **Review changes.** Highlight additions and removals side by side and flag detected author–year or numeric citations that disappeared, plus added or removed number values. If Rewrite kept original wording, you can expand its notes here.
 - **Clean up pasted PDF text.** ParaSoft joins obvious line wraps in pasted prose. If breaks remain, select the affected text and click **Join wraps** under **Original**. You can undo the change with **Ctrl+Z**.
 - **Export clean text.** ParaSoft reads selectable PDF text. Run OCR on scanned pages before importing them. Exports create fresh documents from the edited text. To keep the original layout, tables, or images, copy the revision back into your source document.
 

@@ -14,13 +14,7 @@ let openedPdfText = '';
 let resultOrigin = '';
 let resultKind = '';
 let resultEdited = false;
-let originalNumbers = '';
 let reviewNotes = [];
-
-function numberSignature(text) {
-  const numbers = text.match(/[−+-]?\d+(?:,\d{3})*(?:\.\d+)?%?/g) || [];
-  return [...new Set(numbers.map(number => number.replaceAll(',', '').replace('−', '-')))].sort().join('|');
-}
 
 function countWords(text) {
   let count = 0;
@@ -53,21 +47,14 @@ function render() {
   $('source-count').textContent = countWords(source.value);
   $('result-count').textContent = countWords(result.value);
   let state = '';
-  let numbersChanged = false;
-  const showReview = hasResult && !rewriting && source.value === resultOrigin && reviewNotes.length > 0;
-  $('result-review').hidden = !showReview;
+  $('result-review').hidden = !resultOrigin || rewriting;
   $('result-review').disabled = busy;
-  $('result-review').textContent = `Review ${reviewNotes.length} ${reviewNotes.length === 1 ? 'paragraph' : 'paragraphs'}`;
   if (hasResult && !rewriting) {
     if (source.value !== resultOrigin) state = 'Original changed';
-    else if (numberSignature(result.value) !== originalNumbers) {
-      state = 'Check changed numbers';
-      numbersChanged = true;
-    } else if (!showReview) state = resultEdited ? 'Edited' : 'Ready to export';
+    else state = resultEdited ? 'Edited' : 'Ready to export';
   }
   $('result-status').hidden = !state;
   $('result-status').textContent = state;
-  $('result-status').classList.toggle('review', numbersChanged);
 }
 
 function showNotice(message, error = false) {
@@ -115,7 +102,6 @@ function setResult(response, original, kind) {
   result.value = response.text;
   resultOrigin = original;
   resultKind = kind;
-  originalNumbers = numberSignature(original);
   resultEdited = false;
   reviewNotes = response.notes;
 }
@@ -196,17 +182,62 @@ $('open-file').addEventListener('click', openDocument);
 $('polish').addEventListener('click', polish);
 $('rewrite').addEventListener('click', rewrite);
 $('export').addEventListener('click', exportResult);
-$('result-review').addEventListener('click', () => {
-  $('review-description').textContent = resultKind === 'polish'
-    ? 'Check these paragraphs for repeated sentence openings.'
-    : 'See where ParaSoft kept original wording during its checks.';
-  const items = reviewNotes.map(({ paragraph, detail }) => {
+function renderReviewText(id, changes, side) {
+  const pane = $(id);
+  const fragment = document.createDocumentFragment();
+  for (const part of changes) {
+    if (part[side === 'original' ? 'added' : 'removed']) continue;
+    if (part.added || part.removed) {
+      const highlight = document.createElement(part.added ? 'ins' : 'del');
+      highlight.textContent = part.value;
+      fragment.append(highlight);
+    } else fragment.append(part.value);
+  }
+  pane.replaceChildren(fragment);
+  pane.scrollTop = 0;
+}
+
+function reviewItems(id, entries) {
+  $(id).replaceChildren(...entries.map(text => {
     const item = document.createElement('li');
-    item.textContent = `Paragraph ${paragraph}. ${detail}`;
+    item.textContent = text;
     return item;
-  });
-  $('review-notes').replaceChildren(...items);
-  reviewDialog.showModal();
+  }));
+}
+
+$('result-review').addEventListener('click', async () => {
+  if (operation || !resultOrigin) return;
+  operation = 'review';
+  render();
+  try {
+    const { changes, detailed, missingCitations, removedNumbers, addedNumbers } = await bridge.review(source.value, result.value);
+    $('review-description').textContent = source.value === result.value ? 'Both versions have the same text.'
+      : detailed ? 'Removed text is marked in Original. Added text is marked in Result.'
+        : 'This comparison is large. Both versions are shown with the changed text grouped together.';
+    const alerts = [];
+    if (missingCitations.length) alerts.push('Missing citations in Result · ' + missingCitations.join(' · '));
+    if (removedNumbers.length || addedNumbers.length) {
+      const values = [];
+      if (removedNumbers.length) values.push('removed ' + removedNumbers.join(', '));
+      if (addedNumbers.length) values.push('added ' + addedNumbers.join(', '));
+      alerts.push('Numbers changed · ' + values.join(' · '));
+    }
+    reviewItems('review-alerts', alerts);
+    $('review-alerts').hidden = !alerts.length;
+    renderReviewText('review-original', changes, 'original');
+    renderReviewText('review-result', changes, 'result');
+    const notes = source.value === resultOrigin && !resultEdited ? reviewNotes : [];
+    $('review-retained').hidden = !notes.length;
+    $('review-retained').open = false;
+    $('review-retained-label').textContent = resultKind === 'polish' ? 'Polish suggestions' : 'Where Rewrite kept original wording';
+    reviewItems('review-notes', notes.map(({ paragraph, detail }) => 'Paragraph ' + paragraph + '. ' + detail));
+    reviewDialog.showModal();
+  } catch (error) {
+    showNotice(error.message, true);
+  } finally {
+    operation = '';
+    render();
+  }
 });
 $('cancel').addEventListener('click', async () => {
   $('cancel').disabled = true;
@@ -302,6 +333,10 @@ bridge.onProgress(update => {
   } else if (update.stage === 'load') {
     bar.removeAttribute('value');
     detail.textContent = 'Loading local model…';
+  } else if (update.stage === 'retry') {
+    detail.textContent = 'Trying a second edit…';
+  } else if (update.stage === 'merge') {
+    detail.textContent = 'Checking repeated ideas…';
   } else {
     bar.value = (update.current - 1) / update.total;
     if (update.total === 1) bar.removeAttribute('value');

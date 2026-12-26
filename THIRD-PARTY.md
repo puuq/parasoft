@@ -8,3 +8,4 @@
 - [docx](https://github.com/dolanmiu/docx) is MIT-licensed.
 - [electron-builder](https://github.com/electron-userland/electron-builder) is MIT-licensed and uses [NSIS](https://nsis.sourceforge.io/License) to produce the installer.
 - ParaSoft’s editing instructions draw on the MIT-licensed Humanize skill. [Humanize](https://github.com/harshaneel/humanize)
+- JsDiff provides the word-by-word comparison under the BSD-3-Clause license. [JsDiff](https://github.com/kpdecker/jsdiff)

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('parasoft', {
   openDocument: () => call('document:open'),
   saveDocument: (text, format, name, operation) => call('document:save', text, format, name, operation),
   polish: text => call('document:polish', text),
+  review: (original, result) => call('document:review', original, result),
   rewrite: (text, download) => call('rewrite:start', text, download),
   cancel: () => call('operation:cancel'),
   onProgress: callback => ipcRenderer.on('rewrite:progress', (_event, update) => callback(update)),

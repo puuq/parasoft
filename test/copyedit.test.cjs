@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { copyedit } = require('../src/copyedit.cjs');
 
-function run(source, rewrite, review = async () => '') {
+function run(source, rewrite, review = async () => '', retry = async () => ({}), mergeRepeats = async () => ({})) {
   return copyedit(source, {
     async rewrite(_paragraph, editable, terms) {
       const suggestions = {};
@@ -13,7 +13,9 @@ function run(source, rewrite, review = async () => '') {
       const findings = {};
       for (const [key, pair] of Object.entries(pairs)) findings[key] = await review(pair.original, pair.revision);
       return findings;
-    }
+    },
+    retry,
+    mergeRepeats
   }, new AbortController().signal, () => {});
 }
 
@@ -55,8 +57,8 @@ test('restores flagged claims and keeps neighbouring edits', async () => {
   async original => original.startsWith('Residents') || original.includes('superintendent') ? 'Specific claim changed.' : '');
   assert.equal(draft.text, source.replace('was simple', 'was easy'));
   assert.deepEqual(draft.notes, [
-    { paragraph: 1, detail: 'Original wording kept where a rewrite could change a claim or a protected detail.' },
-    { paragraph: 2, detail: 'Original wording kept where a rewrite could change a claim or a protected detail.' }
+    { paragraph: 1, detail: 'Original wording kept in 1 sentence after the editing checks.' },
+    { paragraph: 2, detail: 'Original wording kept in 1 sentence after the editing checks.' }
   ]);
 });
 
@@ -67,7 +69,7 @@ test('rejects stronger certainty or added chronology while keeping valid edits',
   assert.equal(output.notes.length, 2);
   const restated = await run(source, async text => text.replace('could help the team', 'might improve how the team works'));
   assert.match(restated.text, /might improve/);
-  assert.deepEqual(restated.notes, []);
+  assert.deepEqual(restated.notes.map(note => note.paragraph), [2]);
   const emphasis = await run('They were not very happy about the change.', async () => 'They were unhappy about the change.');
   assert.equal(emphasis.text, 'They were not very happy about the change.');
   assert.equal(emphasis.notes.length, 1);
@@ -101,4 +103,122 @@ test('rewrites cited prose without splitting an author citation or renaming a th
     const rejected = await run(source, async () => proposal);
     assert.equal(rejected.text, source);
   }
+});
+
+test('retries only copied, rejected, and sensitive sentences with their protected text', async () => {
+  const source = 'The survey closed. Before the vote, the team looked over the findings on psychological safety (Rao, 2024). ' +
+    'The extra week could help the team. The findings were clear.';
+  const output = await run(source, async text => text.replace('survey closed', 'survey ended').replace('could help', 'helps'),
+    async () => '', async (_paragraph, pending) => {
+      assert.deepEqual(Object.keys(pending), ['s2', 's3', 's4']);
+      assert.ok(pending.s2.keep.includes('Before the vote, the team'));
+      assert.ok(pending.s2.keep.includes('(Rao, 2024)'));
+      assert.ok(pending.s2.keep.includes('psychological safety'));
+      return {
+        s2: 'Before the vote, the team reviewed the findings on psychological safety (Rao, 2024).',
+        s3: 'The team might benefit from the extra week.',
+        s4: 'The findings were easy to understand.'
+      };
+    });
+  assert.equal(output.text, 'The survey ended. Before the vote, the team reviewed the findings on psychological safety (Rao, 2024). ' +
+    'The team might benefit from the extra week. The findings were easy to understand.');
+  assert.deepEqual(output.notes, []);
+});
+
+test('keeps original wording when the retry changes timing, citation format, or meaning', async () => {
+  const timing = 'Before the vote, the team checked the results.';
+  const citation = 'The team confirmed the results in its report [1–3].';
+  const source = timing + ' ' + citation;
+  const rejected = await run(source, async text => text, async () => '', async () => ({
+    s1: 'The team reviewed the results from before the vote.',
+    s2: 'The report from the team confirmed the results [1-3].'
+  }));
+  assert.equal(rejected.text, source);
+  assert.match(rejected.notes[0].detail, /2 sentences/);
+
+  const roles = 'The editors sent the draft to the reviewers.';
+  const reversed = await run(roles, async text => text, async () => 'The sender and recipient changed.',
+    async () => ({ s1: 'The reviewers sent the draft to the editors.' }));
+  assert.equal(reversed.text, roles);
+});
+
+test('rejects newly introduced em dashes and keeps a valid first edit if retry fails', async () => {
+  const source = 'The results were clear. We discussed the report.';
+  const failed = await run(source, async text => text.replace('results were clear', 'results were easy to understand'),
+    async () => '', async () => { throw new Error('Local model response failed'); });
+  assert.equal(failed.text, 'The results were easy to understand. We discussed the report.');
+  const punctuation = await run(source, async text => text, async () => '', async () => ({
+    s2: 'We discussed the report — a discussion took place.'
+  }));
+  assert.equal(punctuation.text, source);
+});
+
+test('guards narration and emphasis during the retry', async () => {
+  const source = 'Before the meeting, Sam says that the test failed. Keeping a secret is a burden.';
+  const output = await run(source, async text => text, async () => '', async () => ({
+    s1: 'Before the meeting, Sam explained that the test had failed.',
+    s2: 'Keeping a secret is a heavy burden.'
+  }));
+  assert.equal(output.text, source);
+});
+
+test('combines a repeated lead and its examples as part of Rewrite', async () => {
+  const examples = 'planting trees, saving water and energy, managing waste properly, and raising awareness in our communities';
+  const source = 'Solutions\nIndividuals can also contribute. We can contribute by ' + examples + '.';
+  const merged = 'As individuals, we can also contribute by ' + examples + '.';
+  let reviewed = false;
+  const output = await run(source, async text => text, async (original, revision) => {
+    reviewed = original.includes('Individuals can also contribute. We can contribute') && revision === merged;
+    return '';
+  }, undefined, async (_paragraph, pairs) => {
+    assert.deepEqual(Object.keys(pairs), ['s1']);
+    return { s1: merged };
+  });
+  assert.equal(output.text, 'Solutions\n' + merged);
+  assert.equal(reviewed, true);
+  assert.deepEqual(output.notes, []);
+
+  const repeated = await run('It works. It works.', async text => text, undefined, undefined,
+    async () => ({ s1: 'It works.' }));
+  assert.equal(repeated.text, 'It works.');
+});
+
+test('allows a merge when the first rewrite changes additive too to also', async () => {
+  const source = 'Individuals can contribute too. We can plant trees and save water.';
+  const output = await run(source, async text => text.startsWith('Individuals')
+    ? 'Individuals can also contribute.'
+    : 'We can contribute by planting trees and saving water.',
+  undefined, undefined, async () => ({ s1: 'As individuals, we can also contribute by planting trees and saving water.' }));
+  assert.equal(output.text, 'As individuals, we can also contribute by planting trees and saving water.');
+});
+
+test('merges overlapping cited claims only when the cited detail stays exact', async () => {
+  const source = 'The team can develop psychological safety. The team can develop psychological safety by reviewing mistakes (Rao, 2024).';
+  const combined = 'The team can develop psychological safety by reviewing mistakes (Rao, 2024).';
+  const output = await run(source, async text => text, undefined, undefined, async () => ({ s1: combined }));
+  assert.equal(output.text, combined);
+  for (const proposal of [
+    combined.replace('(Rao, 2024)', '(Rao, 2025)'),
+    combined.replace('psychological safety', 'workplace trust'),
+    combined.replace('can develop', 'cannot develop')
+  ]) {
+    const blocked = await run(source, async text => text, undefined, undefined, async () => ({ s1: proposal }));
+    assert.equal(blocked.text, source);
+  }
+});
+
+test('keeps separate groups and paragraph breaks during repetition cleanup', async () => {
+  const source = 'Staff can help. Families can help by sorting supplies.';
+  const blocked = await run(source, async text => text, async () => 'Staff are omitted.', undefined,
+    async () => ({ s1: 'Families can help by sorting supplies.' }));
+  assert.equal(blocked.text, source);
+
+  let sent = false;
+  const separated = 'Individuals can help.\n\nWe can help by planting trees.';
+  const distinct = await run(separated, async text => text, undefined, undefined, async () => {
+    sent = true;
+    return {};
+  });
+  assert.equal(distinct.text, separated);
+  assert.equal(sent, false);
 });
