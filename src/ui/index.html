@@ -31,7 +31,7 @@
       <header class="masthead">
         <div>
           <h1>Document editor</h1>
-          <p>Open a document or paste text into Original.</p>
+          <p>Drop a file anywhere, open a document, or paste text into Original.</p>
         </div>
         <button id="open-file" class="button open" type="button" title="Open document (Ctrl+O)">
           <svg><use href="#folder"></use></svg> Open document
@@ -49,7 +49,9 @@
         <section class="editor original">
           <header class="editor-head">
             <label for="source">Original</label>
-            <span>PDF · DOCX · TXT</span>
+            <label id="compare-control" hidden title="Compare rewrite options with two local classifiers. This takes longer. See scores in Review changes.">
+              <input type="checkbox" id="compare"> Compare scores
+            </label>
           </header>
           <textarea id="source" maxlength="250000" spellcheck="false" placeholder="Paste your text here…"></textarea>
           <footer class="editor-foot">
@@ -87,12 +89,12 @@
         <button id="polish" type="button" class="button primary" disabled title="Polish without a model (Ctrl+Enter)">
           Polish<svg><use href="#arrow"></use></svg>
         </button>
-        <button id="rewrite" type="button" class="button" disabled title="Rewrite with Gemma (Ctrl+Shift+Enter)">
+        <button id="rewrite" type="button" class="button" disabled title="Trim filler and vary sentence openings in your own voice with a local model (Ctrl+Shift+Enter)">
           <span id="rewrite-label">Rewrite</span><svg><use href="#arrow"></use></svg>
         </button>
         <button id="cancel" type="button" class="button" hidden>Cancel</button>
         <div class="progress" id="progress" hidden>
-          <progress id="progress-bar" aria-label="Rewrite progress"></progress>
+          <progress id="progress-bar" aria-label="Progress"></progress>
           <span id="progress-text" aria-live="polite"></span>
         </div>
         <div class="export-controls">
@@ -113,17 +115,21 @@
     <footer class="statusbar">
       <span class="privacy"><svg><use href="#lock"></use></svg> Local processing</span>
       <span id="notice" role="status"></span>
-      <span id="model-status" class="model-status">Checking model…</span>
+      <button id="model-status" type="button" class="text-button model-status" title="Local rewrite model" disabled>Checking model…</button>
     </footer>
   </main>
 
   <dialog id="download-dialog" aria-labelledby="download-heading">
     <form method="dialog">
       <h2 id="download-heading">Set up Rewrite</h2>
-      <p>Download Gemma 4 12B (7.66 GB) once to rewrite offline. Polish is ready to use without a model.</p>
+      <p>Download Qwen once from Hugging Face to rewrite drafts offline. You can pause and resume the download. Polish works right away.</p>
+      <div class="model-choice">
+        <strong id="model-file"></strong>
+        <span id="model-memory"></span>
+      </div>
       <div class="dialog-actions">
         <button class="button" value="cancel" autofocus>Cancel</button>
-        <button class="button primary" value="download"><svg><use href="#download"></use></svg> Download and rewrite</button>
+        <button id="download-confirm" class="button primary" value="download">Download</button>
       </div>
     </form>
   </dialog>

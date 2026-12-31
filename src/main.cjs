@@ -1,10 +1,13 @@
 const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net } = require('electron');
 const { mkdtemp, rm, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
+const { tmpdir, totalmem } = require('node:os');
 const { basename, join } = require('node:path');
 const { FORMATS, MAX_TEXT, importDocument, validateText, createDocx, printHtml } = require('./documents.cjs');
-const { MODEL, LocalEngine, modelReady, downloadModel } = require('./rewrite.cjs');
+const { MODELS, LocalEngine, findModel, downloadModel } = require('./rewrite.cjs');
 const { copyedit } = require('./copyedit.cjs');
+const { existsSync } = require('node:fs');
+const { openScorer, compare } = require('./compare.cjs');
+const { improve } = require('./generalize.cjs');
 const { polishText } = require('./polish.cjs');
 const { reviewChanges } = require('./review.cjs');
 
@@ -92,11 +95,46 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     const modelFolder = join(app.getPath('userData'), 'models');
-    const modelPath = join(modelFolder, MODEL.file);
     const runtimeFolder = app.isPackaged ? join(process.resourcesPath, 'llama') : join(__dirname, '../vendor/llama');
-    engine = new LocalEngine(join(runtimeFolder, 'llama-server.exe'), modelPath);
+    const scoringPath = join(runtimeFolder, '..', 'scoring', 'scoring.exe');
+    engine = new LocalEngine(join(runtimeFolder, process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'));
 
-    protectedHandler('model:status', () => modelReady(modelPath));
+    const activeModel = () => findModel(modelFolder);
+    const modelStatus = async () => ({
+      scoring: existsSync(scoringPath),
+      active: await activeModel(),
+      memory: Math.round(totalmem() / 2 ** 30),
+      models: await Promise.all(Object.entries(MODELS).map(async ([id, { label, name, size, memory }]) => ({
+        id, label, name, size, memory, ready: await findModel(modelFolder, id) === id
+      })))
+    });
+    const prepareModel = async (id, signal) => {
+      if (!Object.hasOwn(MODELS, id)) throw new Error('Unknown rewrite model.');
+      const progress = fraction => notify('rewrite:progress', { stage: 'download', fraction, size: MODELS[id].size });
+      await downloadModel(modelFolder, MODELS[id], net.fetch, progress, signal, {
+        verifying: () => notify('rewrite:progress', { stage: 'verify' })
+      });
+      notify('model:changed', await modelStatus());
+    };
+    const exclusive = async task => {
+      if (active) throw new Error('ParaSoft is already working on something. Wait for it to finish or cancel it.');
+      active = new AbortController();
+      const { signal } = active;
+      try {
+        return await task(signal);
+      } catch (error) {
+        if (signal.aborted) return { canceled: true };
+        throw error;
+      } finally {
+        active = null;
+      }
+    };
+
+    protectedHandler('model:status', modelStatus);
+    protectedHandler('model:prepare', id => exclusive(async signal => {
+      await prepareModel(id, signal);
+      return {};
+    }));
     protectedHandler('document:polish', text => polishText(validateText(text)));
     protectedHandler('document:review', (original, result) => {
       if ([original, result].some(text => typeof text !== 'string' || text.length > MAX_TEXT)) {
@@ -112,6 +150,10 @@ if (!app.requestSingleInstanceLock()) {
         filters: [{ name: 'Documents', extensions: FORMATS }]
       });
       return canceled ? null : importDocument(filePaths[0]);
+    });
+    protectedHandler('document:drop', path => {
+      if (typeof path !== 'string' || !path) throw new Error('Drop a PDF, DOCX, or TXT file.');
+      return importDocument(path);
     });
     protectedHandler('document:save', async (text, format, sourceName, operation) => {
       validateText(text);
@@ -134,29 +176,28 @@ if (!app.requestSingleInstanceLock()) {
       active?.abort();
       engine.stop();
     });
-    protectedHandler('rewrite:start', async (text, allowDownload) => {
+    protectedHandler('rewrite:start', (text, compareScores) => {
       validateText(text);
-      if (active) throw new Error('A rewrite is already running.');
-      active = new AbortController();
-      const { signal } = active;
-      try {
-        if (!await modelReady(modelPath)) {
-          if (allowDownload !== true) throw new Error('Download the local model to start rewriting.');
-          notify('rewrite:progress', { stage: 'download', fraction: 0 });
-          await downloadModel(modelFolder, net.fetch, fraction => {
-            notify('rewrite:progress', { stage: 'download', fraction });
-          }, signal);
-          notify('model:ready', true);
-        }
+      return exclusive(async signal => {
+        const id = await activeModel();
+        if (!id) throw new Error('Download a local model to start rewriting.');
+        engine.use(join(modelFolder, MODELS[id].file));
         notify('rewrite:progress', { stage: 'load' });
-        await engine.start(signal);
-        return await copyedit(text, engine, signal, detail => notify('rewrite:progress', detail));
-      } catch (error) {
-        if (signal.aborted) return { canceled: true };
-        throw error;
-      } finally {
-        active = null;
-      }
+        let scorer;
+        try {
+          await engine.start(signal);
+          const progress = detail => notify('rewrite:progress', detail);
+          const select = compareScores === true ? async (original, draft) => {
+            scorer ??= openScorer(scoringPath, signal);
+            const prior = await compare(original, draft, scorer.score);
+            return improve(original, prior, scorer.score, engine, signal, progress);
+          } : undefined;
+          return await copyedit(text, engine, signal, progress, select);
+        } finally {
+          scorer?.close();
+          engine.rest();
+        }
+      });
     });
     createWindow();
   });

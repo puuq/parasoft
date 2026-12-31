@@ -21,6 +21,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build offline score comparison
+        run: |
+          ./scripts/prepare-scoring.ps1
+          python -m pip install --target dist/detector-libs numpy==2.6.0 onnxruntime==1.32.0 tokenizers==1.0.1
+          python -m pip install --target dist/detector-build pyinstaller==6.22.3
+          ./scripts/build-scorer.ps1
+          '["A short test sentence."]' | vendor/scoring/scoring.exe
       - run: npm run dist
       - uses: actions/upload-artifact@v6
         with:

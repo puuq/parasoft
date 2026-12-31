@@ -78,13 +78,13 @@ function meaningCues(text, merge) {
     if (cue === 'cannot' || cue === "can't") return 'cannot';
     return cue;
   });
-  if (merge) {
-    const qualifiers = normalized
-      .replace(/\bcannot\b|n't\b/g, ' not')
-      .replace(/\b(?:too|as well)(?=\s*(?:[.!?]|$))/g, 'also')
-      .match(/\b(?:also|no|not|without)\b/g) || [];
-    cues.push(...qualifiers);
+  const expanded = normalized.replace(/\bcannot\b|n't\b/g, ' not');
+  cues.push(...(expanded.match(/\b(?:no|not|without|neither|nor)\b/g) || []));
+  // A decision or plan to do something is not evidence it happened.
+  for (const match of expanded.matchAll(/\b(decid(?:e[sd]?|ing)|decisions?|plan(?:s|ned|ning)?|intend(?:s|ed|ing)?|intentions?) to\b/g)) {
+    cues.push(/^dec/.test(match[1]) ? 'decision' : /^plan/.test(match[1]) ? 'plan' : 'intent');
   }
+  if (merge && /\balso\b|\b(?:too|as well)(?=\s*(?:[.!?]|$))/.test(expanded)) cues.push('also');
   return (merge ? [...new Set(cues)] : cues).sort().join('|');
 }
 
@@ -186,6 +186,20 @@ async function checkSuggestions(engine, paragraph, rows, suggestions, signal, { 
     ? [[key, pair.revision]] : []));
 }
 
+function opening(text) {
+  return text.match(/^\p{L}+\s+\p{L}+/u)?.[0].toLowerCase();
+}
+
+function styleFocus(text, previous) {
+  if (/^(?:it is (?:important|essential|worth) (?:to note|noting) that |moreover,|furthermore,|additionally,)/i.test(text)) {
+    return 'Start with the point. Keep any meaningful link to the previous sentence.';
+  }
+  if (previous && opening(text) && opening(text) === opening(previous)) {
+    return 'Try a different opening from the previous sentence.';
+  }
+  return '';
+}
+
 function contentWords(text) {
   const words = text.replace(LITERAL_SPAN, ' ').toLowerCase().match(/\p{L}{3,}/gu) || [];
   return new Set(words.filter(word => !COMMON_WORDS.has(word)));
@@ -235,12 +249,15 @@ async function mergeRepeatedIdeas(engine, paragraph, rows, accepted, signal, pro
   }
 }
 
-async function copyedit(source, engine, signal, progress) {
+async function copyedit(source, engine, signal, progress, select) {
   const parts = documentParts(source);
   const total = parts.filter(part => part.prose).length;
   const notes = [];
   let paragraph = 0;
   let output = '';
+  let sections = 0;
+  let failed = 0;
+  let failure;
 
   for (const part of parts) {
     signal.throwIfAborted();
@@ -262,18 +279,41 @@ async function copyedit(source, engine, signal, progress) {
       const first = rows.filter(row => !row.sensitive);
       const editable = Object.fromEntries(first.map(row => [row.key, row.text]));
       const terms = theoryTerms(chunk.text);
-      const suggestions = first.length ? await engine.rewrite(chunk.text, editable, terms, signal) : {};
-      const accepted = await checkSuggestions(engine, chunk.text, first, suggestions, signal);
-      const pending = rows.filter(row => !Object.hasOwn(accepted, row.key));
+      sections += 1;
+      let accepted;
+      try {
+        const suggestions = first.length ? await engine.rewrite(chunk.text, editable, terms, signal) : {};
+        accepted = await checkSuggestions(engine, chunk.text, first, suggestions, signal);
+      } catch (error) {
+        // Keep this section as written so one bad answer cannot discard the document.
+        signal.throwIfAborted();
+        failure ??= error;
+        failed += 1;
+        kept += rows.length;
+        edited += chunk.text + chunk.gap;
+        continue;
+      }
+      // Give a safe but still formulaic edit one more chance. Keep it as a
+      // fallback if the second pass changes meaning or misses the same issue.
+      const pending = rows.filter((row, index) => {
+        const previous = rows[index - 1];
+        row.previous = previous && (accepted[previous.key] ?? previous.text);
+        row.focus = styleFocus(accepted[row.key] ?? row.text, row.previous);
+        return row.focus || !Object.hasOwn(accepted, row.key);
+      });
       if (pending.length) {
         progress({ stage: 'retry', current: paragraph, total });
-        const retry = Object.fromEntries(pending.map(({ key, text, names, phrases }) => [key, {
+        const retry = Object.fromEntries(pending.map(({ key, text, names, phrases, focus }) => [key, {
           text,
+          ...(focus && { focus }),
           keep: [...new Set([...literalSpans(text), ...names, ...phrases, ...(text.match(LEADING_TIME_CLAUSE) || [])])]
         }]));
         try {
           const alternatives = await engine.retry(chunk.text, retry, signal);
-          Object.assign(accepted, await checkSuggestions(engine, chunk.text, pending, alternatives, signal));
+          const checked = await checkSuggestions(engine, chunk.text, pending, alternatives, signal);
+          for (const { key, previous } of pending) {
+            if (checked[key] && (!accepted[key] || !styleFocus(checked[key], previous))) accepted[key] = checked[key];
+          }
         } catch {
           // A failed optional pass still leaves the validated edits available.
           signal.throwIfAborted();
@@ -297,14 +337,20 @@ async function copyedit(source, engine, signal, progress) {
       edited = part.text;
       kept = sentenceRows(part.text).length;
     }
-    if (kept) {
+    if (select) {
+      progress({ stage: 'compare', current: paragraph, total });
+      const choice = await select(part.text, edited);
+      edited = choice.text;
+      notes.push({ paragraph, detail: choice.detail });
+    } else if (kept) {
       const label = kept === 1 ? 'sentence' : 'sentences';
       notes.push({ paragraph, detail: 'Original wording kept in ' + kept + ' ' + label + ' after the editing checks.' });
     }
     output += edited;
     progress({ stage: 'preview', text: output });
   }
-  return { text: output, notes };
+  if (failed && failed === sections) throw failure;
+  return { text: output, notes, failed };
 }
 
-module.exports = { copyedit, documentParts, literalSpans };
+module.exports = { copyedit, documentParts, literalSpans, sentenceRows, protectsContent, namedTerms, protectedPhrases };

@@ -7,7 +7,7 @@ const modelStatus = $('model-status');
 const downloadDialog = $('download-dialog');
 const reviewDialog = $('review-dialog');
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
-let ready = false;
+let models = null;
 let operation = '';
 let documentName = '';
 let openedPdfText = '';
@@ -27,10 +27,13 @@ function countWords(text) {
 function render() {
   const busy = Boolean(operation);
   const rewriting = operation === 'rewrite';
+  const working = rewriting || operation === 'download';
   const hasSource = Boolean(source.value.trim());
   const hasResult = Boolean(result.value.trim());
   $('polish').disabled = busy || !hasSource;
   $('rewrite').disabled = busy || !hasSource;
+  $('compare-control').hidden = !models?.scoring;
+  $('compare').disabled = busy;
   $('rewrite-label').textContent = rewriting ? 'Rewriting…' : 'Rewrite';
   $('open-file').disabled = busy;
   $('clear').disabled = busy || !source.value;
@@ -39,8 +42,10 @@ function render() {
   $('copy-result').disabled = busy || !hasResult;
   $('export').disabled = busy || !hasResult;
   $('format').disabled = busy;
-  $('progress').hidden = !rewriting;
-  $('cancel').hidden = !rewriting;
+  $('progress').hidden = !working;
+  $('cancel').hidden = !working;
+  $('cancel').textContent = operation === 'download' ? 'Pause' : 'Cancel';
+  modelStatus.disabled = busy || !models || Boolean(models.active);
   source.readOnly = busy;
   result.readOnly = busy || !resultOrigin;
   $('result-empty').hidden = hasResult || rewriting;
@@ -63,19 +68,67 @@ function showNotice(message, error = false) {
   notice.classList.toggle('error', error);
 }
 
-function setModelStatus(available) {
-  ready = available;
-  modelStatus.textContent = ready ? 'Gemma ready' : 'Gemma optional';
-  modelStatus.classList.toggle('ready', ready);
+function setModelStatus(status) {
+  models = status;
+  const active = status.models.find(model => model.id === status.active);
+  modelStatus.textContent = active ? `${active.name} ready` : 'Set up Rewrite';
+  modelStatus.classList.toggle('ready', Boolean(active));
+  render();
 }
 
-async function openDocument() {
+function gigabytes(size) {
+  return (size / 1e9).toFixed(1) + ' GB';
+}
+
+async function chooseModel() {
+  const { id, name, size, memory } = models.models[0];
+  $('model-file').textContent = name + ' · ' + gigabytes(size);
+  $('model-memory').textContent = memory + ' GB RAM recommended. This PC has ' + models.memory + ' GB.';
+  $('model-memory').classList.toggle('caution', models.memory < memory - 1);
+  downloadDialog.returnValue = 'cancel';
+  const closed = new Promise(resolve => downloadDialog.addEventListener('close', resolve, { once: true }));
+  downloadDialog.showModal();
+  await closed;
+  return downloadDialog.returnValue === 'download' ? id : null;
+}
+
+function startProgress(name, message) {
+  operation = name;
+  $('cancel').disabled = false;
+  $('progress-bar').removeAttribute('value');
+  $('progress-text').textContent = message;
+  showNotice('');
+  render();
+}
+
+// Returns true once a model is downloaded and selected.
+async function setUpModel() {
+  if (operation || !models) return false;
+  operation = 'choose';
+  render();
+  try {
+    const id = await chooseModel();
+    if (!id) return false;
+    startProgress('download', 'Preparing…');
+    const { canceled } = await bridge.prepareModel(id);
+    showNotice(canceled ? 'Download paused. It will continue from here next time.' : 'Rewrite is ready.');
+    return !canceled;
+  } catch (error) {
+    showNotice(error.message, true);
+    return false;
+  } finally {
+    operation = '';
+    render();
+  }
+}
+
+async function loadDocument(read) {
   if (operation) return;
   operation = 'open';
   showNotice('');
   render();
   try {
-    const document = await bridge.openDocument();
+    const document = await read();
     if (document) {
       if ((source.value || result.value) && !window.confirm('Replace the current draft and result with this document?')) return;
       documentName = document.name;
@@ -96,6 +149,10 @@ async function openDocument() {
     render();
     source.focus();
   }
+}
+
+function openDocument() {
+  return loadDocument(() => bridge.openDocument());
 }
 
 function setResult(response, original, kind) {
@@ -125,33 +182,27 @@ async function polish() {
 }
 
 async function rewrite() {
-  if (operation || !source.value.trim()) return;
+  if (operation || !models || !source.value.trim()) return;
+  if (!models.active && !await setUpModel()) return;
   const original = source.value;
-  operation = 'rewrite';
-  $('cancel').disabled = false;
-  $('progress-bar').removeAttribute('value');
-  $('progress-text').textContent = 'Preparing…';
-  showNotice('');
-  render();
   const previous = result.value;
+  startProgress('rewrite', 'Preparing…');
   try {
-    let allowDownload = false;
-    if (!ready) {
-      downloadDialog.returnValue = 'cancel';
-      const selection = new Promise(resolve => {
-        downloadDialog.addEventListener('close', () => resolve(downloadDialog.returnValue), { once: true });
-      });
-      downloadDialog.showModal();
-      if (await selection !== 'download') return;
-      allowDownload = true;
-    }
-    const response = await bridge.rewrite(original, allowDownload);
+    const comparison = models.scoring && $('compare').checked;
+    const response = await bridge.rewrite(original, comparison);
     if (response.canceled) {
       result.value = previous;
       showNotice('Rewrite canceled.');
+    } else if (response.text === original && !response.failed && previous && resultOrigin === original && (!comparison || resultEdited)) {
+      // Nothing changed, so keep the polished or edited result already on screen.
+      result.value = previous;
+      showNotice('Rewrite found no safe edits, so your current result was kept.');
     } else {
       setResult(response, original, 'rewrite');
-      showNotice('Rewrite complete.');
+      showNotice(response.failed
+        ? 'Rewrite finished, but some sections were left as written. See Review changes.'
+        : comparison ? (response.text === original ? 'Original kept. See Review changes for scores.' : 'See Review changes for local scores.')
+        : response.text === original ? 'Rewrite found no safe edits to make.' : 'Rewrite complete.');
     }
   } catch (error) {
     result.value = previous;
@@ -182,6 +233,28 @@ $('open-file').addEventListener('click', openDocument);
 $('polish').addEventListener('click', polish);
 $('rewrite').addEventListener('click', rewrite);
 $('export').addEventListener('click', exportResult);
+modelStatus.addEventListener('click', setUpModel);
+
+const holdsFiles = event => event.dataTransfer?.types.includes('Files');
+document.addEventListener('dragover', event => {
+  if (!holdsFiles(event)) return;
+  event.preventDefault();
+  const allowed = !operation && !downloadDialog.open && !reviewDialog.open;
+  event.dataTransfer.dropEffect = allowed ? 'copy' : 'none';
+  document.body.classList.toggle('dropping', allowed);
+});
+document.addEventListener('dragleave', event => {
+  if (!event.relatedTarget) document.body.classList.remove('dropping');
+});
+document.addEventListener('drop', event => {
+  if (!holdsFiles(event)) return;
+  event.preventDefault();
+  document.body.classList.remove('dropping');
+  if (downloadDialog.open || reviewDialog.open) return;
+  const [file] = event.dataTransfer.files;
+  if (file) loadDocument(() => bridge.dropDocument(file));
+});
+
 function renderReviewText(id, changes, side) {
   const pane = $(id);
   const fragment = document.createDocumentFragment();
@@ -228,8 +301,8 @@ $('result-review').addEventListener('click', async () => {
     renderReviewText('review-result', changes, 'result');
     const notes = source.value === resultOrigin && !resultEdited ? reviewNotes : [];
     $('review-retained').hidden = !notes.length;
-    $('review-retained').open = false;
-    $('review-retained-label').textContent = resultKind === 'polish' ? 'Polish suggestions' : 'Where Rewrite kept original wording';
+    $('review-retained').open = notes.some(note => note.detail.includes('detector scores'));
+    $('review-retained-label').textContent = resultKind === 'polish' ? 'Polish suggestions' : 'Rewrite notes and local scores';
     reviewItems('review-notes', notes.map(({ paragraph, detail }) => 'Paragraph ' + paragraph + '. ' + detail));
     reviewDialog.showModal();
   } catch (error) {
@@ -241,7 +314,7 @@ $('result-review').addEventListener('click', async () => {
 });
 $('cancel').addEventListener('click', async () => {
   $('cancel').disabled = true;
-  $('progress-text').textContent = 'Canceling…';
+  $('progress-text').textContent = operation === 'download' ? 'Pausing…' : 'Canceling…';
   try {
     await bridge.cancel();
   } catch (error) {
@@ -321,7 +394,7 @@ document.addEventListener('keydown', event => {
 });
 
 bridge.onProgress(update => {
-  if (operation !== 'rewrite' || $('cancel').disabled) return;
+  if (!['rewrite', 'download'].includes(operation) || $('cancel').disabled) return;
   const bar = $('progress-bar');
   const detail = $('progress-text');
   if (update.stage === 'preview') {
@@ -329,10 +402,19 @@ bridge.onProgress(update => {
     render();
   } else if (update.stage === 'download') {
     bar.value = update.fraction;
-    detail.textContent = `Downloading model · ${Math.floor(update.fraction * 100)}%`;
+    detail.textContent = `Downloading · ${gigabytes(update.fraction * update.size)} of ${gigabytes(update.size)}`;
+  } else if (update.stage === 'verify') {
+    bar.removeAttribute('value');
+    detail.textContent = 'Checking the download…';
   } else if (update.stage === 'load') {
     bar.removeAttribute('value');
     detail.textContent = 'Loading local model…';
+  } else if (update.stage === 'compare') {
+    detail.textContent = 'Comparing edits locally…';
+  } else if (update.stage === 'alternatives') {
+    detail.textContent = 'Trying other sentence structures…';
+  } else if (update.stage === 'meaning') {
+    detail.textContent = 'Checking meaning against the original…';
   } else if (update.stage === 'retry') {
     detail.textContent = 'Trying a second edit…';
   } else if (update.stage === 'merge') {
@@ -343,8 +425,8 @@ bridge.onProgress(update => {
     detail.textContent = update.total > 1 ? `Paragraph ${update.current} of ${update.total}` : 'Rewriting locally…';
   }
 });
-bridge.onModelReady(() => setModelStatus(true));
-bridge.modelReady().then(setModelStatus).catch(error => {
+bridge.onModelChanged(setModelStatus);
+bridge.modelStatus().then(setModelStatus).catch(error => {
   modelStatus.textContent = 'Model status unavailable';
   showNotice(error.message, true);
 });

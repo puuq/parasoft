@@ -1,6 +1,5 @@
 const { open } = require('node:fs/promises');
-const { extname, basename, dirname, join, sep } = require('node:path');
-const { pathToFileURL } = require('node:url');
+const { extname, basename, dirname, join } = require('node:path');
 const { Document, Paragraph, Packer, TextRun } = require('docx');
 const { reflowPdfPage } = require('./pdf-text.cjs');
 
@@ -24,6 +23,9 @@ function decodeText(data) {
   }
 }
 
+// PDF.js expects drawing classes that Node lacks. Reading text never draws.
+for (const name of ['DOMMatrix', 'ImageData', 'Path2D']) globalThis[name] ??= class {};
+
 async function readPdf(data) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const resources = dirname(require.resolve('pdfjs-dist/package.json'));
@@ -31,9 +33,10 @@ async function readPdf(data) {
     data: new Uint8Array(data),
     isEvalSupported: false,
     useSystemFonts: true,
-    cMapUrl: pathToFileURL(join(resources, 'cmaps') + sep).href,
+    // PDF.js opens these with fs, so they must be folder paths rather than file URLs.
+    cMapUrl: join(resources, 'cmaps') + '/',
     cMapPacked: true,
-    standardFontDataUrl: pathToFileURL(join(resources, 'standard_fonts') + sep).href
+    standardFontDataUrl: join(resources, 'standard_fonts') + '/'
   });
   try {
     const pdf = await loading.promise;
@@ -66,6 +69,28 @@ async function readPdf(data) {
   }
 }
 
+function docxText(element) {
+  if (element.type === 'text') return element.value;
+  if (element.type === 'tab') return '\t';
+  if (element.type === 'break') return element.breakType === 'line' ? '\n' : '';
+  return (element.children || []).map(docxText).join('') + (element.type === 'paragraph' ? '\n\n' : '');
+}
+
+async function readDocx(data) {
+  const { convertToHtml } = require('mammoth');
+  let text = '';
+  // Mammoth's own raw text drops line breaks and glues the words around them.
+  await convertToHtml({ buffer: data }, {
+    transformDocument(document) {
+      text = docxText(document);
+      return { ...document, children: [] };
+    }
+  }).catch(error => {
+    throw new Error('This DOCX file could not be read. Open it in Word, save a new copy, and try again.', { cause: error });
+  });
+  return { text };
+}
+
 async function importDocument(filePath) {
   const format = extname(filePath).slice(1).toLowerCase();
   if (!FORMATS.includes(format)) throw new Error('Choose a PDF, DOCX, or TXT file.');
@@ -83,9 +108,7 @@ async function importDocument(filePath) {
   if (format === 'pdf') {
     result = await readPdf(data);
   } else if (format === 'docx') {
-    const { extractRawText } = require('mammoth');
-    const { value } = await extractRawText({ buffer: data });
-    result = { text: value };
+    result = await readDocx(data);
   } else {
     result = { text: decodeText(data) };
   }

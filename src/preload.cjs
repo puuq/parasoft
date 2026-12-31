@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 async function call(channel, ...args) {
   const response = await ipcRenderer.invoke(channel, ...args);
@@ -7,14 +7,16 @@ async function call(channel, ...args) {
 }
 
 contextBridge.exposeInMainWorld('parasoft', {
-  modelReady: () => call('model:status'),
+  modelStatus: () => call('model:status'),
+  prepareModel: id => call('model:prepare', id),
   copy: text => call('document:copy', text),
   openDocument: () => call('document:open'),
+  dropDocument: file => call('document:drop', webUtils.getPathForFile(file)),
   saveDocument: (text, format, name, operation) => call('document:save', text, format, name, operation),
   polish: text => call('document:polish', text),
   review: (original, result) => call('document:review', original, result),
-  rewrite: (text, download) => call('rewrite:start', text, download),
+  rewrite: (text, compareScores) => call('rewrite:start', text, compareScores),
   cancel: () => call('operation:cancel'),
   onProgress: callback => ipcRenderer.on('rewrite:progress', (_event, update) => callback(update)),
-  onModelReady: callback => ipcRenderer.on('model:ready', () => callback())
+  onModelChanged: callback => ipcRenderer.on('model:changed', (_event, status) => callback(status))
 });

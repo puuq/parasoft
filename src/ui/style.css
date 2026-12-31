@@ -103,6 +103,8 @@ select { appearance: none; background: #172436; border: 1px solid #35485e; borde
 .editor-head { height: 45px; flex: 0 0 45px; border-bottom: 1px solid #243345; background: #162232; }
 .rewritten .editor-head { background: #17283c; }
 .editor-head label { font-size: 14px; font-weight: 650; }
+#compare-control { font-size: 12px; font-weight: 500; cursor: pointer; color: #bccee1; }
+#compare { accent-color: #73c9ff; margin: 0 4px 0 0; vertical-align: middle; }
 .editor-head > span, .editor-foot { color: var(--muted); font-size: 12px; }
 .editor-foot { min-height: 35px; border-top: 1px solid #223146; background: #111c2a; }
 .editor-foot > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -130,12 +132,19 @@ textarea::placeholder { color: #a1b0c1; }
 .export-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .progress { display: grid; gap: 4px; color: var(--muted); font-size: 11px; min-width: 100px; }
 progress { width: min(19vw, 165px); height: 7px; border: 0; border-radius: 8px; overflow: hidden; background: #22354a; accent-color: #73c9ff; }
+progress::-webkit-progress-bar { background: #22354a; }
+progress::-webkit-progress-value { background: #73c9ff; border-radius: 8px; }
 
 .statusbar { display: flex; align-items: center; gap: 14px; min-height: 35px; padding: 0 3px; font-size: 12px; color: #a8b9cb; }
 .privacy, .model-status { white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .privacy svg { width: 14px; height: 14px; color: #8fc8eb; }
 #notice { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 #notice.error { color: #ffb5ab; }
+.model-choice { display: grid; gap: 4px; margin-top: 16px; padding: 12px 14px; border: 1px solid #35485e; border-radius: 9px; background: #0d1521; }
+.model-choice strong { font-size: 14px; font-weight: 650; }
+.model-choice span { color: #bbccdf; font-size: 13px; line-height: 1.45; }
+.model-choice .caution { color: #ffd391; }
+body.dropping .workbench { border-color: #88d4ff; box-shadow: 0 0 0 3px #88d4ff40; }
 .model-status::before { content: ""; width: 6px; height: 6px; background: #9a9eac; border-radius: 50%; }
 .model-status.ready::before { background: #8ce2be; box-shadow: 0 0 6px #6ae9b379; }
 dialog { width: min(440px, 88vw); border: 1px solid #4c7297; border-radius: 13px; padding: 23px; background: #152338; color: var(--text); box-shadow: 0 18px 60px #000b; }

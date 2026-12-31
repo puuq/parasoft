@@ -1,7 +1,7 @@
 {
   "name": "parasoft",
   "productName": "ParaSoft",
-  "version": "0.4.9",
+  "version": "0.5.0",
   "description": "A private, local document rewriting workspace for Windows.",
   "license": "MIT",
   "author": "ParaSoft contributors",
@@ -23,12 +23,25 @@
       "assets/icon.png",
       "package.json",
       "LICENSE",
-      "THIRD-PARTY.md"
+      "THIRD-PARTY.md",
+      "!**/*.{map,d.ts,d.cts,d.mts}",
+      "!node_modules/@napi-rs/**",
+      "!node_modules/@types/**",
+      "!node_modules/docx/dist/*.{mjs,umd.cjs,iife.js}",
+      "!node_modules/docx/dist/{layout,shapes,charts,editor,html,macros,watermarks,math,embedded-files,bibliography,signature-lines}.cjs",
+      "!node_modules/pdfjs-dist/{build,web,types,wasm,image_decoders,iccs}/**",
+      "!node_modules/pdfjs-dist/legacy/{web,image_decoders}/**",
+      "!node_modules/pdfjs-dist/legacy/build/*.min.mjs"
     ],
+    "electronLanguages": ["en-US"],
     "extraResources": [
       {
         "from": "vendor/llama",
         "to": "llama"
+      },
+      {
+        "from": "vendor/scoring",
+        "to": "scoring"
       }
     ],
     "win": {

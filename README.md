@@ -1,30 +1,61 @@
 <p align="center">
-  <img src="assets/icon.png" width="68" height="68" alt="">
+  <img src="assets/icon.png" width="64" alt="">
 </p>
 
 <h1 align="center">ParaSoft</h1>
 
-<p align="center"><strong>Free, open-source document rewriting for Windows.</strong><br>
-Open a file or paste a draft, click Polish, and compare both versions side by side.</p>
+<p align="center">A local editor for Windows. Clean up a draft, compare every edit, and export the result.</p>
 
-<p align="center"><a href="https://github.com/puuq/parasoft/releases/latest"><strong>Download for Windows</strong></a> · <a href="#how-it-runs-offline">How it runs offline</a> · <a href="#build-from-source">Build from source</a></p>
+<p align="center">
+  <strong><a href="https://github.com/puuq/parasoft/releases/latest">Download for Windows x64</a></strong> ·
+  <a href="#set-up-rewrite">Set up Rewrite</a> ·
+  <a href="docs/build.md">Build from source</a>
+</p>
 
-![ParaSoft showing a test report and its editable result side by side](assets/workspace.png)
+![ParaSoft showing a footbridge announcement before and after Polish](assets/workspace.png)
 
-## Get started
+## Your first edit
 
-1. Download the `ParaSoft-Setup-*-x64.exe` installer from the [latest GitHub release](https://github.com/puuq/parasoft/releases/latest) and run it on **Windows 10 or 11 x64**.
-2. Open a **PDF, DOCX, or TXT** file, or paste text into **Original**. Click **Polish** to clean up common wording and layout issues offline. Polish works without a model download.
-3. Review and edit the result, then copy it or export it as **DOCX, PDF, or TXT**.
+1. Open the [latest release](https://github.com/puuq/parasoft/releases/latest) and run the `ParaSoft-Setup-…-x64.exe` installer on Windows 10 or 11.
+2. Paste text into **Original** or drop a PDF, DOCX, or TXT file into the window.
+3. Click **Polish**. It works immediately, even offline. In the example above, it removes a repeated “the” and shortens “on a regular basis” to “regularly.”
+4. Click **Review changes** under the result. Edit the right-hand draft directly, then **Copy** or **Export** it.
 
-ParaSoft is free to use without an account, API key, or subscription. To update, close the app and run the latest installer over your current version. The app reuses a downloaded model when the release uses the same model.
+![Review changes highlights removed words on the left and additions on the right](assets/changes.png)
 
-> **Windows installer notice.** The installer is unsigned, so Windows may show a SmartScreen prompt. The official downloads are under [GitHub Releases](https://github.com/puuq/parasoft/releases).
+ParaSoft flags changes to numbers and missing citations it recognizes. Check quotations, names, and the meaning of each edit before you use the result.
+
+## Set up Rewrite
+
+<table>
+<tr>
+<td width="49%">
+
+**Rewrite** uses Qwen3.5 4B to rephrase sentences on your CPU. The first time you click it, ParaSoft asks to download [the model](https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF) from Hugging Face.
+
+Allow **3.0 GB** for the download. We recommend **8 GB RAM**. You can pause and resume. ParaSoft verifies the file and reuses it on later launches.
+
+</td>
+<td><img src="assets/setup.png" alt="The one-time Qwen download prompt with size and memory requirements"></td>
+</tr>
+</table>
+
+Drafts stay on your computer. After setup, both editing modes work offline without an account or API key. Longer rewrites can take several minutes. ParaSoft may keep the original wording when an edit fails its checks.
+
+**Compare scores** is optional and slower. It compares alternative edits using two local RoBERTa classifiers. Open **Review changes** after rewriting to see the scores. The classifiers help choose the wording, so their scores cannot independently establish who wrote a passage. No score is guaranteed.
+
+## Files and shortcuts
+
+PDF import reads selectable text. Scans need OCR first. Exports create a new PDF, DOCX, or TXT file from the edited text. To preserve page layout, tables, or images, copy the result back into your original document.
+
+| Open | Polish | Rewrite | Export |
+| --- | --- | --- | --- |
+| Ctrl+O | Ctrl+Enter | Ctrl+Shift+Enter | Ctrl+S |
 
 <details>
-<summary>Verify the installer download</summary>
+<summary>Check the Windows installer</summary>
 
-GitHub publishes a SHA-256 digest for each uploaded installer in the [latest release metadata](https://api.github.com/repos/puuq/parasoft/releases/latest). In PowerShell, run the command below in your download folder and compare the hash for your installer with the matching asset’s `digest` value.
+The installer is unsigned, so Windows may show a SmartScreen warning. Download from [GitHub Releases](https://github.com/puuq/parasoft/releases/latest). In your Downloads folder, run the following PowerShell command and compare the SHA-256 hash with the release asset digest.
 
 ```powershell
 Get-FileHash -Path .\ParaSoft-Setup-*-x64.exe -Algorithm SHA256
@@ -32,45 +63,8 @@ Get-FileHash -Path .\ParaSoft-Setup-*-x64.exe -Algorithm SHA256
 
 </details>
 
-## Working with drafts
+## Project
 
-- **Polish a draft.** Fix common duplicate words, spacing, and clear line wraps. ParaSoft simplifies a small set of wordy phrases and flags repeated sentence openings for review.
-- **Rewrite with optional Gemma.** Restructure sentences with one click. ParaSoft checks edits against detected names, citations, numbers, and qualifiers. It retries retained sentences once and can combine neighboring sentences that repeat the same idea.
-- **Review changes.** Highlight additions and removals side by side and flag detected author–year or numeric citations that disappeared, plus added or removed number values. If Rewrite kept original wording, you can expand its notes here.
-- **Clean up pasted PDF text.** ParaSoft joins obvious line wraps in pasted prose. If breaks remain, select the affected text and click **Join wraps** under **Original**. You can undo the change with **Ctrl+Z**.
-- **Export clean text.** ParaSoft reads selectable PDF text. Run OCR on scanned pages before importing them. Exports create fresh documents from the edited text. To keep the original layout, tables, or images, copy the revision back into your source document.
+[Build instructions](docs/build.md) · [MIT license](LICENSE) · [Third-party software](THIRD-PARTY.md)
 
-Review the finished draft for meaning and accuracy, especially dates, quotations, and technical details. The checks can miss changes.
-
-### Keyboard shortcuts
-
-| Shortcut | Action |
-| --- | --- |
-| **Ctrl+O** | Open a document |
-| **Ctrl+Enter** | Polish |
-| **Ctrl+Shift+Enter** | Rewrite |
-| **Ctrl+S** | Export the result |
-
-## How it runs offline
-
-Polish uses built-in editing rules. For a full rewrite, click **Rewrite** and approve the one-time **7.66 GB** Gemma download if prompted. We recommend allowing **10 GB** of free disk space and using at least **16 GB of RAM** for Gemma. ParaSoft verifies the model and runs it locally on your CPU. Drafts stay on your device, and the app keeps no draft history. [Gemma 4 12B model download](https://huggingface.co/bartowski/gemma-4-12B-it-GGUF) · [llama.cpp runtime](https://github.com/ggml-org/llama.cpp)
-
-Rewriting takes a few minutes for a short document on a typical desktop CPU. ParaSoft rewrites longer drafts in sections and shows its progress.
-
-## Build from source
-
-On Windows x64, use Node.js 22 or newer and PowerShell 7.
-
-```powershell
-npm ci
-npm run runtime
-npm start
-```
-
-Run `npm test` for the regression tests. Run `npm run dist` to build the Windows installer into `dist/`. The [release workflow](.github/workflows/windows.yml) builds the installer on GitHub.
-
-## License and feedback
-
-ParaSoft’s source code is licensed under the [MIT License](LICENSE). The [third-party notices](THIRD-PARTY.md) cover the bundled components and the downloadable model.
-
-Report a bug or suggest an improvement on [GitHub Issues](https://github.com/puuq/parasoft/issues). Include the app version and steps to reproduce the issue. A short, non-sensitive example is enough for most text or import bugs.
+[Report an issue](https://github.com/puuq/parasoft/issues) with your app version and steps to reproduce it. Use a short, non-sensitive example in public reports.

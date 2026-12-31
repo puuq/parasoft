@@ -19,6 +19,36 @@ function run(source, rewrite, review = async () => '', retry = async () => ({}),
   }, new AbortController().signal, () => {});
 }
 
+test('preserves negation and distinguishes planned actions from results', async () => {
+  for (const [source, unsafe] of [
+    ['They did not change the process.', 'They changed the process.'],
+    ['They didn’t approve it.', 'They approved it.'],
+    ['They made a decision to cut delays by 15%.', 'They cut delays by 15%.'],
+    ['We plan to visit.', 'We visited.'],
+    ['We intend to visit.', 'We visited.']
+  ]) {
+    const output = await run(source, () => unsafe, () => '', () => ({ s1: unsafe }));
+    assert.equal(output.text, source);
+  }
+  const concise = 'They decided to cut delays by 15%.';
+  assert.equal((await run('They made a decision to cut delays by 15%.', () => concise)).text, concise);
+  assert.equal((await run('They did not approve it.', () => 'They didn’t approve it.')).text, 'They didn’t approve it.');
+});
+
+test('targets mechanical openings and retains safe first edits on a bad retry', async () => {
+  const source = 'Furthermore, we conducted a survey of 20 people.';
+  const first = 'Furthermore, we surveyed 20 people.';
+  for (const people of [20, 21]) {
+    let focus;
+    const result = await run(source, () => first, () => '', (_, pending) => {
+      focus = pending.s1.focus;
+      return { s1: 'We surveyed ' + people + ' people.' };
+    });
+    assert.match(focus, /point/);
+    assert.equal(result.text, people === 20 ? 'We surveyed 20 people.' : first);
+  }
+});
+
 test('keeps adjacent plain-text headings, lists, and paragraph order', async () => {
   const first = 'The team carefully recorded the results after each trial.';
   const second = 'The revised sensor took less time to start in the final trial.';

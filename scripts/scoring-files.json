@@ -1,0 +1,32 @@
+[
+  {
+    "url": "https://huggingface.co/onnx-community/chatgpt-detector-roberta-ONNX/resolve/5e322d03f252be8c091b9d39189cd22269c95192/config.json",
+    "path": "dist/chatgpt-detector-roberta-ONNX/config.json",
+    "sha256": "d5622cc0da0488f40673b4524a7ad128e6124da5c14cacec39ead4ad42401ddb"
+  },
+  {
+    "url": "https://huggingface.co/onnx-community/chatgpt-detector-roberta-ONNX/resolve/5e322d03f252be8c091b9d39189cd22269c95192/tokenizer.json",
+    "path": "dist/chatgpt-detector-roberta-ONNX/tokenizer.json",
+    "sha256": "fac96121c0f9c36533e15c1ed9ebd3fe6e37a869247617866ca6a8df40e48e43"
+  },
+  {
+    "url": "https://huggingface.co/onnx-community/chatgpt-detector-roberta-ONNX/resolve/5e322d03f252be8c091b9d39189cd22269c95192/onnx/model_quantized.onnx",
+    "path": "dist/chatgpt-detector-roberta-ONNX/model_quantized.onnx",
+    "sha256": "219d37a3d815a969e92664a9f2b2101cb754a1e1e0ce2ace81a0c3cdb149ff7c"
+  },
+  {
+    "url": "https://huggingface.co/onnx-community/roberta-base-openai-detector-ONNX/resolve/54895bd11f34b47a01369d25b2255224717409b8/config.json",
+    "path": "dist/roberta-base-openai-detector-ONNX/config.json",
+    "sha256": "c72fad60113754da8f5049d0ae1864e5986b8c52b040c5d28f842e325603820b"
+  },
+  {
+    "url": "https://huggingface.co/onnx-community/roberta-base-openai-detector-ONNX/resolve/54895bd11f34b47a01369d25b2255224717409b8/tokenizer.json",
+    "path": "dist/roberta-base-openai-detector-ONNX/tokenizer.json",
+    "sha256": "727009a8214ddfa5af1deedf1006d4d06e8e51e54aa5f03566263d4e19bfcdce"
+  },
+  {
+    "url": "https://huggingface.co/onnx-community/roberta-base-openai-detector-ONNX/resolve/54895bd11f34b47a01369d25b2255224717409b8/onnx/model_quantized.onnx",
+    "path": "dist/roberta-base-openai-detector-ONNX/model_quantized.onnx",
+    "sha256": "d9c0412c0e1976fbee55b9a254b652b9293e79033c9737b22d85ecf1114697cf"
+  }
+]
